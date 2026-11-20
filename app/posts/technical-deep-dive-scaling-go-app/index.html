@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#faf9f5">
+<meta name="description" content="
+While I was working at Last9, our Go services operated under immense pressure, handling millions of requests per minute. As we scaled, we repeatedly encountered common, yet critical, bottlenecks. This deep-dive shares practical lessons and solutions from those real-world challenges, detailing how we transformed fragile services into resilient, high-throughput systems. We’ll explore issues like:
+
+  1. Request Body Mismatch and TCP Port Exhaustion
+  
+    
+    Link to heading
+  
+
+Problem:
+When the client’s Content-Length header didn’t match the actual request body size, the server’s JSON parser failed. Worse, unclosed requests kept TCP connections open, exhausting available ports and causing service outages.">
+<meta name="author" content="Swati Modi">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Technical Deep-Dive- Scaling a High-Throughput Go Application">
+<meta property="og:description" content="
+While I was working at Last9, our Go services operated under immense pressure, handling millions of requests per minute. As we scaled, we repeatedly encountered common, yet critical, bottlenecks. This deep-dive shares practical lessons and solutions from those real-world challenges, detailing how we transformed fragile services into resilient, high-throughput systems. We’ll explore issues like:
+
+  1. Request Body Mismatch and TCP Port Exhaustion
+  
+    
+    Link to heading
+  
+
+Problem:
+When the client’s Content-Length header didn’t match the actual request body size, the server’s JSON parser failed. Worse, unclosed requests kept TCP connections open, exhausting available ports and causing service outages.">
+<meta property="article:published_time" content="2024-08-06T01:08:47+05:30">
+<link rel="canonical" href="https://swatimodi.com/posts/technical-deep-dive-scaling-go-app/">
+<title>Technical Deep-Dive- Scaling a High-Throughput Go Application — Swati Modi</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/wellbeing-content.js" defer></script>
+<script src="/books-content.js" defer></script>
+<script src="/posts-content.js" defer></script>
+<script src="/site.js" defer></script>
+<script src="/interactions.js" defer></script>
+</head>
+<body><div id="app"><div class="wrap"><main class="post-page"><a class="text-link" href="/notes#writing">← All writing</a><header class="post-heading"><p class="tiny-label">August 6, 2024 · Swati Modi</p><h1>Technical Deep-Dive- Scaling a High-Throughput Go Application</h1></header><div class="post-body" data-post-content>
+        
+        <hr>
+<p>While I was working at <a href="https://last9.io/levitate-tsdb/" rel="noopener noreferrer">Last9</a>, our Go services operated under immense pressure, handling millions of requests per minute. As we scaled, we repeatedly encountered common, yet critical, bottlenecks. This deep-dive shares practical lessons and solutions from those real-world challenges, detailing how we transformed fragile services into resilient, high-throughput systems. We’ll explore issues like:</p>
+<h4 id="1-request-body-mismatch-and-tcp-port-exhaustion">
+  <strong>1. Request Body Mismatch and TCP Port Exhaustion</strong>
+  
+</h4>
+<p><strong>Problem</strong>:<br>
+When the client’s <code>Content-Length</code> header didn’t match the actual request body size, the server’s JSON parser failed. Worse, unclosed requests kept TCP connections open, exhausting available ports and causing service outages.</p>
+<p><strong>Solution</strong>:</p>
+<ul>
+<li><strong>Always Close Requests</strong>: Use <code>defer</code> to ensure <code>http.Request.Body</code> is closed, even during errors.</li>
+<li><strong>Set Timeouts</strong>: Configure <code>http.Server</code> timeouts (e.g., <code>ReadTimeout</code>, <code>WriteTimeout</code>) to prevent hung connections.</li>
+<li><strong>Adjust EC2 Limits</strong>: Increase file descriptor limits via <code>ulimit -n</code> and tune <code>net.ipv4.tcp_fin_timeout</code> to recycle ports faster.
+<ul>
+<li><code>net.ipv4.tcp_fin_timeout</code> : This controls how long a connection stays in the “FIN-WAIT-2” state after it’s gracefully closed. Lowering this value (default: 60 seconds) can free up resources faster, particularly useful for servers handling lots of short connections.</li>
+</ul>
+</li>
+</ul>
+<p><strong>Technical Insights</strong>:</p>
+<ul>
+<li><strong>TCP Port Exhaustion</strong>: Each TCP connection uses a unique (source IP, source port, destination IP, destination port) tuple. Ports are finite (0–65535), and connections in <code>TIME_WAIT</code> state (default 60s) consume ports until recycled.</li>
+<li><strong>Content-Length Mismatch</strong>: Go’s <code>http.Server</code> reads exactly <code>Content-Length</code> bytes. Extra bytes are left in the buffer, causing parsing errors. The key is to use <code>io.ReadAll</code> cautiously and instead we must validate early or stream with <code>io.LimitedReader</code> first.</li>
+</ul>
+<p><strong>Code Snippet</strong>:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>func</span> handler(w http.ResponseWriter, r *http.Request) {
+</span></span><span><span>    <span>defer</span> r.Body.Close() <span>// Critical!</span>
+</span></span><span><span>    body, err := io.ReadAll(io.LimitReader(r.Body, maxBodySize))
+</span></span><span><span>    <span>// ...</span>
+</span></span><span><span>}
+</span></span></code></pre></div><p><strong>Read more</strong>:<br>
+<a href="https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/" rel="noopener noreferrer">https://blog.cloudflare.com/the-complete-guide-to-golang-net-http-timeouts/</a>
+<a href="https://www.tecmint.com/increase-set-open-file-limits-in-linux/" rel="noopener noreferrer">https://www.tecmint.com/increase-set-open-file-limits-in-linux/</a></p>
+<hr>
+<h4 id="2-goroutine-overload-with-surge-of-requests">
+  <strong>2. Goroutine Overload with surge of requests</strong>
+  
+</h4>
+<p><strong>Problem</strong>:<br>
+We know that each request spawned is a new goroutine. Now during traffic surges, excessive goroutines causes very high context switching (visible in <code>top</code>  and number of active goroutines using <code>go tool pprof</code>), degrading performance.</p>
+<p><strong>Solution</strong>:<br>
+<strong>Connection Pool</strong> to limit concurrent requests/go routine:<br>
+<a href="https://gist.github.com/SwatiModi/2cb143f24f97aead42826ab0ca4ba299" rel="noopener noreferrer">https://gist.github.com/SwatiModi/2cb143f24f97aead42826ab0ca4ba299</a></p>
+<p><strong>Technical Insights</strong>:</p>
+<ul>
+<li><strong>Goroutine Scheduler</strong>: Go uses an M:N scheduler (M OS threads, N goroutines). High goroutine counts force frequent context switches (~1–2µs each), increasing latency.</li>
+<li><strong>Pooling vs. Worker Pools</strong>: A channel-based pool throttles concurrency but doesn’t reuse workers. For CPU-bound tasks, worker pools (fixed goroutines + task queues) reduce scheduling overhead.</li>
+</ul>
+<p><strong>Trade-off</strong>:</p>
+<ul>
+<li>Pool size = <code>GOMAXPROCS * 2</code> balances CPU utilization and memory. Monitor with <code>runtime.NumGoroutine()</code>.</li>
+</ul>
+<hr>
+<h4 id="3-custom-json-parser-for-memory-efficiency">
+  <strong>3. Custom JSON Parser for Memory Efficiency</strong>
+  
+</h4>
+<p><strong>Problem</strong>:<br>
+Standard <code>encoding/json</code> used excessive memory due to reflection and allocations.</p>
+<p><strong>Solution</strong>:<br>
+<strong>Schema-Specific Parser</strong>:</p>
+<ul>
+<li>
+<ol>
+<li><strong>Avoid Unnecessary Allocations</strong>:</li>
+</ol>
+<ul>
+<li>Reuse buffers and avoid creating intermediate strings or slices.</li>
+<li>Use a single buffer for parsing and directly write results to the output map.</li>
+</ul>
+</li>
+</ul>
+<ol start="2">
+<li><strong>Use String Interning</strong>:
+<ul>
+<li>Store frequently occurring strings (e.g.,&nbsp;<code>"true"</code>,&nbsp;<code>"false"</code>,&nbsp;<code>"null"</code>) as constants to avoid duplicate allocations.</li>
+</ul>
+</li>
+<li><strong>Streaming Parsing</strong>:
+<ul>
+<li>Parse JSON data in chunks instead of loading the entire JSON into memory. This is particularly useful for large JSON files.</li>
+</ul>
+</li>
+<li><strong>Reduce Map Overhead</strong>:
+<ul>
+<li>Use a pre-allocated map with a known capacity to avoid resizing during insertion.</li>
+</ul>
+</li>
+<li><strong>Avoid Unnecessary Copies</strong>:
+<ul>
+<li>Directly reference sub-slices of the input JSON data instead of copying them.</li>
+</ul>
+</li>
+</ol>
+<p><strong>Example Optimization</strong>:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>var</span> bufferPool = sync.Pool{
+</span></span><span><span>    New: <span>func</span>() <span>interface</span>{} { <span>return</span> new(bytes.Buffer) },
+</span></span><span><span>}
+</span></span><span><span>
+</span></span><span><span><span>func</span> ParseCustomJSON(data []<span>byte</span>) (Event, <span>error</span>) {
+</span></span><span><span>    buf := bufferPool.Get().(*bytes.Buffer)
+</span></span><span><span>    <span>defer</span> bufferPool.Put(buf)
+</span></span><span><span>    buf.Reset()
+</span></span><span><span>    buf.Write(data)
+</span></span><span><span>    <span>// Parse manually without reflection...</span>
+</span></span><span><span>}
+</span></span></code></pre></div><p><strong>Technical Insights</strong>:</p>
+<ul>
+<li><strong>Reflection Overhead</strong>: <code>encoding/json</code> uses reflection to map fields, which is 10–100x slower than static code. Tools like <code>easyjson</code> generate unmarshaling code at compile time.</li>
+<li><strong>Streaming Parsers</strong>: For large payloads, <code>json.Decoder</code> decodes incrementally, reducing memory from O(payload size) to O(max nested object).</li>
+</ul>
+<hr>
+<h4 id="4-graceful-shutdowns-with-in-memory-queues">
+  <strong>4. Graceful Shutdowns with In-Memory Queues</strong>
+  
+</h4>
+<p><strong>Solution</strong>:</p>
+<ul>
+<li><strong>Signal Handling</strong>: Capture <code>SIGTERM</code>/<code>SIGINT</code> to start shutdown.</li>
+<li><strong>Drain In-Memory Queues</strong>: Stop accepting new requests, process remaining items, then exit.</li>
+<li><strong>Load Balancer Coordination</strong>: Use health checks (e.g., <code>/health</code> endpoint returning 503) to signal unavailability.</li>
+</ul>
+<p><strong>Code Snippet</strong>:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span>server := &amp;http.Server{Addr: <span>":8080"</span>}
+</span></span><span><span><span>go</span> <span>func</span>() {
+</span></span><span><span>    &lt;-shutdownSignal
+</span></span><span><span>    server.Shutdown(context.Background()) <span>// Stops new connections</span>
+</span></span><span><span>    drainQueue() <span>// Process remaining items</span>
+</span></span><span><span>}()
+</span></span><span><span>
+</span></span><span><span><span>// Health check endpoint</span>
+</span></span><span><span>http.HandleFunc(<span>"/health"</span>, <span>func</span>(w http.ResponseWriter, _ *http.Request) {
+</span></span><span><span>    <span>if</span> isShuttingDown {
+</span></span><span><span>        w.WriteHeader(503)
+</span></span><span><span>    }
+</span></span><span><span>})
+</span></span></code></pre></div><p><strong>Technical Insights</strong>:</p>
+<ul>
+<li><strong>Graceful Shutdown</strong>: <code>http.Server.Shutdown()</code> closes listeners first, then waits for active requests to finish.</li>
+<li><strong>Queue Draining</strong>: Use a <code>sync.WaitGroup</code> to track in-flight requests and block shutdown until done.</li>
+</ul>
+<hr>
+<h4 id="5-context-specific-health-checks">
+  <strong>5. Context specific Health Checks</strong>
+  
+</h4>
+<p>We were building a system that relied on an in-memory queue. As the queue processing slowed down, the application’s memory usage began to spike rapidly. We noticed that once memory usage hit around 60%, the system was likely to soon run into an Out-of-Memory (OOM) error, risking data loss.</p>
+<p>To mitigate this, we introduced a health check mechanism tailored to this scenario. This enabled us to proactively remove the machine from the fleet and allow it to shut down gracefully before memory usage reached critical levels, effectively avoiding OOM errors and safeguarding the data.</p>
+<p><strong>Implementation</strong>:</p>
+<ul>
+<li><strong>Monitor Memory</strong>: Use <code>gopsutil</code> to track <code>UsedPercent</code>.</li>
+<li><strong>Hysteresis</strong>: To prevent constant switching (or “flapping”) between states (e.g., healthy and unhealthy), a buffer or gap is introduced between the thresholds. In this case, the system is considered “good” when memory usage is below 60%, but it is only marked as “failing” when memory usage exceeds 80%. This gap ensures that the system doesn’t repeatedly toggle between states due to minor fluctuations around a single threshold, providing stability and reducing unnecessary actions.</li>
+</ul>
+<p><strong>Technical Insights</strong>:</p>
+<ul>
+<li><strong>Atomic Updates</strong>: Use <code>atomic.Bool</code> for thread-safe status checks.</li>
+<li><strong>Load Balancer Integration</strong>: AWS Target Groups use HTTP health checks to route traffic. A 503 triggers instance decommissioning.</li>
+</ul>
+<hr>
+<h4 id="6-cpu-vs-memory-trade-offs">
+  <strong>6. CPU vs. Memory Trade-offs</strong>
+  
+</h4>
+<p><strong>Optimizations</strong>:</p>
+<ul>
+<li><strong>GOGC=200</strong>: Reduces GC frequency (default=100), trading memory for CPU.</li>
+<li><strong>Buffer Pools</strong>: Reuse objects with <code>sync.Pool</code> to limit allocations.</li>
+<li><strong>Pointers for Large Structs</strong>: Avoid copying 1KB+ structs; pass pointers instead.</li>
+</ul>
+<p><strong>Example</strong>:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>type</span> LargeStruct <span>struct</span> { Data [1024]<span>byte</span> }
+</span></span><span><span>
+</span></span><span><span><span>// Pass by pointer to avoid copy</span>
+</span></span><span><span><span>func</span> ProcessEvent(event *LargeStruct) {
+</span></span><span><span>    <span>// ...</span>
+</span></span><span><span>}
+</span></span></code></pre></div><p><strong>Technical Insights</strong>:</p>
+<ul>
+<li><strong>GC Impact</strong>: Lower GC frequency reduces CPU spikes but increases RSS.</li>
+<li><strong>Cache Locality</strong>: Pointers can cause cache misses; profile with <code>go tool pprof -http=:8080 cpu.out</code>.</li>
+</ul>
+<hr>
+<h4 id="7-database-scaling-and-connection-management">
+  <strong>7. Database Scaling and Connection Management</strong>
+  
+</h4>
+<p>In an application, we initially used a single database for the request path for auth, with our application code configured to allow <strong>40 connections</strong>. However, when we scaled to over 100 instances, this caused a sudden surge in database connections, significantly increasing the load on the database. As a result, the database became a bottleneck during scaling, even though we had implemented caching at the application level.</p>
+<p>This approach turned out to be an <strong>anti-pattern</strong>. Ideally, your application should communicate with an API, and the API should interact with the database. This design limits the number of direct connections to the database and centralizes caching at the API layer, ensuring consistency and reducing unnecessary load on the database.</p>
+<p><strong>Solution</strong>:</p>
+<ul>
+<li><strong>API Layer</strong>: Introduce a gRPC/HTTP service to pool DB connections.</li>
+<li><strong>Centralized Caching</strong>: Use Redis with read-through caching.</li>
+</ul>
+<p><strong>Technical Insights</strong>:</p>
+<ul>
+<li><strong>Connection Poolers</strong>: Tools like PgBouncer (for PostgreSQL) pool connections, reducing overhead.</li>
+<li><strong>Caching Strategies</strong>: Cache hot data at the API layer to offload the DB. Use TTLs and write-through policies for consistency.</li>
+</ul>
+<hr>
+<h4 id="8-handling-downstream-write-failures">
+  <strong>8. Handling Downstream Write Failures</strong>
+  
+</h4>
+<p><strong>Problem Statement</strong>: Downstream Write Failures</p>
+<p><strong>Solution</strong>:<br>
+To address downstream write failures, the following strategies can be implemented, drawing inspiration from TCP congestion control mechanisms to ensure robustness and efficiency:</p>
+<ol>
+<li>
+<p><strong>Temporary Write Halting with Write-Ahead Logging (WAL)</strong>:</p>
+<ul>
+<li>When downstream failures are detected, temporarily halt writes to the downstream system.</li>
+<li>Buffer the incoming write operations in an on-disk Write-Ahead Log (WAL) to ensure data durability and consistency.</li>
+<li>Once the downstream system is available, replay the writes from the WAL to maintain data integrity.</li>
+</ul>
+</li>
+<li>
+<p><strong>Exponential Backoff for Retries</strong>:</p>
+<ul>
+<li>Implement an exponential backoff strategy for retrying failed write operations.</li>
+<li>Start with an initial delay (e.g., <code>100ms</code>) and double the delay after each subsequent failure (e.g., <code>200ms</code>, <code>400ms</code>, <code>800ms</code>, etc.).</li>
+<li>Cap the maximum delay to a reasonable threshold (e.g., <code>5s</code>) to avoid excessive latency.</li>
+<li>This approach is similar to TCP’s congestion avoidance mechanism, where the sender reduces the rate of packet transmission in response to network congestion.</li>
+</ul>
+</li>
+<li>
+<p><strong>Circuit Breaker Pattern</strong>:</p>
+<ul>
+<li>Introduce a circuit breaker to prevent overwhelming the downstream system with repeated failed requests.</li>
+<li>Monitor the failure rate of write operations. If the failure count exceeds a predefined threshold within a specific time window, trip the circuit breaker.</li>
+<li>While the circuit breaker is active, reject all new write requests immediately without attempting to contact the downstream system.</li>
+<li>After a cooldown period, transition the circuit breaker to a half-open state, allowing a limited number of requests to test the downstream system’s availability. If these requests succeed, close the circuit breaker and resume normal operations.</li>
+</ul>
+</li>
+<li>
+<p><strong>Congestion Window Adaptation</strong>:</p>
+<ul>
+<li>We implement a congestion window mechanism to dynamically adjust the rate of write operations based on downstream system responsiveness.</li>
+<li>Start with a small congestion window (e.g., 1 write operation) and gradually increase it as successful writes are acknowledged, similar to TCP’s slow start and congestion avoidance algorithms.</li>
+<li>Reduce the congestion window size in response to failures or timeouts to avoid overwhelming the downstream system.</li>
+</ul>
+</li>
+</ol>
+<p>By combining these techniques, the system can effectively handle downstream write failures while maintaining data integrity, minimizing retry overhead, and preventing cascading failures. This approach aligns with principles from TCP congestion control, ensuring a balance between reliability and performance.</p>
+<p><strong>Code</strong>:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>var</span> cb = gobreaker.NewCircuitBreaker(gobreaker.Settings{
+</span></span><span><span>    Name: <span>"downstream-service"</span>,
+</span></span><span><span>    ReadyToTrip: <span>func</span>(counts gobreaker.Counts) <span>bool</span> {
+</span></span><span><span>        <span>return</span> counts.ConsecutiveFailures &gt; 5
+</span></span><span><span>    },
+</span></span><span><span>})
+</span></span><span><span>
+</span></span><span><span><span>func</span> SendBatch(ctx context.Context, batch []Event) <span>error</span> {
+</span></span><span><span>    result, err := cb.Execute(<span>func</span>() (<span>interface</span>{}, <span>error</span>) {
+</span></span><span><span>        <span>return</span> client.Publish(ctx, batch)
+</span></span><span><span>    })
+</span></span><span><span>    <span>// ...</span>
+</span></span><span><span>}
+</span></span></code></pre></div><p><strong>Technical Insights</strong>:</p>
+<ul>
+<li><strong>Backpressure</strong>: Downstream saturation requires client-side throttling. Failing to handle downstream pressure correctly can lead to resource exhaustion or instability in the writing component, risking its own failure.</li>
+<li><strong>TCP Congestion Control</strong>: Inspired by additive-increase/multiplicative-decrease (<a href="https://en.wikipedia.org/wiki/Additive_increase/multiplicative_decrease#Algorithm" rel="noopener noreferrer">AIMD</a>), adjust request rates based on success/failure signals.</li>
+</ul>
+<hr>
+<h3 id="key-takeaways">
+  <strong>Key Takeaways</strong>
+  
+</h3>
+<ol>
+<li><strong>Close Resources Relentlessly</strong>: Sockets, files, and goroutines leak silently.</li>
+<li><strong>Profile Before Optimizing</strong>: Use <code>pprof</code> to identify bottlenecks.</li>
+<li><strong>Design for Failure</strong>: Assume downstreams will throttle; plan retries and fallbacks.</li>
+<li><strong>Centralize State</strong>: Databases and caches should be shared, not per-instance.</li>
+</ol>
+<p>By addressing these challenges with a mix of Go-specific optimizations and systems thinking, we transformed a fragile application into a scalable, resilient service. Each solution required balancing trade-offs—a reminder that scalability is as much about compromise as it is about code.</p>
+
+      </div></main></div></div></body>
+</html>

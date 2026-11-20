@@ -1,0 +1,4 @@
+const wellbeingContent = {
+  workouts: [],
+  recipes: []
+};

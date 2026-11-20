@@ -1,0 +1,4 @@
+const booksContent = {
+  read: [],
+  wantToRead: []
+};

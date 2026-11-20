@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#faf9f5">
+<meta name="description" content="key concepts for data handling">
+<meta name="author" content="Swati Modi">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Serialization vs Encoding vs Marshalling">
+<meta property="og:description" content="key concepts for data handling">
+<meta property="article:published_time" content="2024-11-02T03:08:47+05:30">
+<link rel="canonical" href="https://swatimodi.com/posts/serialization-vs-encoding-vs-marshaling/">
+<title>Serialization vs Encoding vs Marshalling — Swati Modi</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/wellbeing-content.js" defer></script>
+<script src="/books-content.js" defer></script>
+<script src="/posts-content.js" defer></script>
+<script src="/site.js" defer></script>
+<script src="/interactions.js" defer></script>
+</head>
+<body><div id="app"><div class="wrap"><main class="post-page"><a class="text-link" href="/notes#writing">← All writing</a><header class="post-heading"><p class="tiny-label">November 2, 2024 · Swati Modi</p><h1>Serialization vs Encoding vs Marshalling</h1></header><div class="post-body" data-post-content>
+        
+        <h3 id="tldr-money--time">
+  TL;DR: <strong>Money &amp; Time</strong>
+  
+</h3>
+<p>Backend is all about cost &amp; latency. Pick wrong, and you’re burning money or making users wait.</p>
+<h3 id="1-serialization--deserialization">
+  1. Serialization &amp; Deserialization
+  
+</h3>
+<ul>
+<li><strong>What?</strong> Dump structured data (objects, maps) into something that can be stored or sent (JSON, Protobuf, Avro, MessagePack, etc.).</li>
+<li><strong>Latency?</strong> JSON is slow, Protobuf is fast but needs a schema.</li>
+<li><strong>Cost?</strong> JSON bloats (human-readable = wasteful), Protobuf saves bytes &amp; speeds up transmission.</li>
+<li><strong>Used in?</strong> APIs, storage, message queues, logs.</li>
+</ul>
+<h3 id="2-encoding--decoding">
+  2. Encoding &amp; Decoding
+  
+</h3>
+<ul>
+<li><strong>What?</strong> Convert data for representation (text/binary conversion, Base64, UTF-8, gzip, etc.).</li>
+<li><strong>Latency?</strong> Adds CPU overhead. Base64 inflates data size (~33% bloat).</li>
+<li><strong>Cost?</strong> Compress where possible (gzip/zstd = lower network cost), but watch CPU load.</li>
+<li><strong>Used in?</strong> Sending binary in JSON (bad idea), compressing responses, file storage.</li>
+</ul>
+<h3 id="3-marshalling--unmarshalling">
+  3. Marshalling &amp; Unmarshalling
+  
+</h3>
+<ul>
+<li><strong>What?</strong> Serialization + protocol-specific packaging (headers, metadata, RPC framing).</li>
+<li><strong>Latency?</strong> Adds overhead. gRPC (Protobuf + HTTP/2) is fast; XML-based SOAP is a relic.</li>
+<li><strong>Cost?</strong> Wrong marshalling can kill perf (e.g., JSON API with large nested structures).</li>
+<li><strong>Used in?</strong> gRPC, RPC frameworks, API requests.</li>
+</ul>
+<h3 id="4-parsing">
+  4. Parsing
+  
+</h3>
+<ul>
+<li><strong>What?</strong> Convert raw data (text, structured formats) into something usable.</li>
+<li><strong>Latency?</strong> JSON parsing is <strong>slow</strong> (use <code>simdjson</code> for a speed boost), Protobuf/Avro are <strong>pre-parsed</strong> for efficiency.</li>
+<li><strong>Cost?</strong> High parsing overhead = wasted CPU.</li>
+<li><strong>Used in?</strong> Query engines, config loaders, log ingestion.</li>
+</ul>
+<hr>
+<h2 id="custom-binary-serialization-when--why">
+  Custom Binary Serialization: When &amp; Why?
+  
+</h2>
+<p>Standard serialization (JSON, Protobuf) works in most cases, but for extreme efficiency—especially when storing data on the same system or between tightly coupled backend services, <strong>custom binary serialization</strong> can be a game changer. More details in <a href="/posts/serialization-at-scale-techniques-for-high-throughput-systems/">my blog post</a>.</p>
+<h2 id="real-world-backend-cost--latency-impact">
+  Real-World Backend Cost &amp; Latency Impact
+  
+</h2>
+<table>
+  <thead>
+      <tr>
+          <th><strong>Scenario</strong></th>
+          <th><strong>Best Choice</strong></th>
+          <th><strong>Why? (Money &amp; Latency Perspective)</strong></th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>API responses</td>
+          <td>Protobuf/gRPC</td>
+          <td>Smaller payloads, faster parsing, saves bandwidth</td>
+      </tr>
+      <tr>
+          <td>Config files</td>
+          <td>JSON (if human-readable), YAML (for simplicity), or binary (for speed)</td>
+          <td>JSON/YAML easy but slow, binary fast but hard to debug</td>
+      </tr>
+      <tr>
+          <td>Logs &amp; Events</td>
+          <td>JSON (if small), Avro/Parquet for big data</td>
+          <td>JSON = human-readable but bloated, Avro/Parquet = compressed, schema-aware</td>
+      </tr>
+      <tr>
+          <td>Metrics (Remote-Write)</td>
+          <td>Snappy + Protobuf (e.g., Prometheus Remote Write)</td>
+          <td>JSON is <strong>too slow &amp; fat</strong> for high-throughput metrics</td>
+      </tr>
+      <tr>
+          <td>File Storage</td>
+          <td>Avro, Parquet (columnar), Protobuf (row-based)</td>
+          <td>JSON/XML = waste of disk, Avro/Parquet = compression + fast reads</td>
+      </tr>
+      <tr>
+          <td>Message Queues</td>
+          <td>Protobuf, Avro, MessagePack</td>
+          <td>Smaller payloads = faster transmission &amp; lower queue pressure</td>
+      </tr>
+      <tr>
+          <td>Large Payloads (uploads)</td>
+          <td>Multipart, chunked encoding</td>
+          <td>Avoid Base64</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h2 id="summary">
+  Summary
+  
+</h2>
+<ul>
+<li><strong>Text-based (JSON, YAML, XML)</strong>: Human-friendly, slow, large.</li>
+<li><strong>Binary-based (Protobuf, Avro, MessagePack, Parquet)</strong>: Compact, fast, schema-driven.</li>
+<li><strong>Compression (gzip, Snappy, Zstd)</strong>: Saves bandwidth but eats CPU.</li>
+<li><strong>Wrong choice = wasted money</strong> (bandwidth, storage, CPU time, response time).</li>
+</ul>
+
+      </div></main></div></div></body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#faf9f5">
+<meta name="description" content="A practical guide and introduction to serialization to binary formats">
+<meta name="author" content="Swati Modi">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Serialization at Scale: Techniques for High-Throughput Systems">
+<meta property="og:description" content="A practical guide and introduction to serialization to binary formats">
+<meta property="article:published_time" content="2024-10-23T03:08:47+05:30">
+<link rel="canonical" href="https://swatimodi.com/posts/serialization-at-scale-techniques-for-high-throughput-systems/">
+<title>Serialization at Scale: Techniques for High-Throughput Systems — Swati Modi</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/wellbeing-content.js" defer></script>
+<script src="/books-content.js" defer></script>
+<script src="/posts-content.js" defer></script>
+<script src="/site.js" defer></script>
+<script src="/interactions.js" defer></script>
+</head>
+<body><div id="app"><div class="wrap"><main class="post-page"><a class="text-link" href="/notes#writing">← All writing</a><header class="post-heading"><p class="tiny-label">October 23, 2024 · Swati Modi</p><h1>Serialization at Scale: Techniques for High-Throughput Systems</h1></header><div class="post-body" data-post-content>
+        
+        <p>In the world of high-performance systems, <strong>data serialization</strong> is a critical yet often overlooked aspect. Whether you’re building a real-time multiplayer game, a video streaming service, or a distributed database, how you serialize and deserialize data can make or break your system’s performance. Today, we’ll explore this concept through the lens of a <strong>real-time multiplayer game</strong>, where every millisecond counts.</p>
+<hr>
+<h3 id="the-challenge-real-time-multiplayer-games">
+  <strong>The Challenge: Real-Time Multiplayer Games</strong>
+  
+</h3>
+<p>Imagine a fast-paced multiplayer game where <strong>player states</strong>—position, health, actions, and more—are updated <strong>60 times per second</strong>. These updates must be broadcast to all connected clients in near real-time. To handle this, the server often uses an <strong>asynchronous architecture</strong>, buffering updates in a queue before sending them to clients.</p>
+<p>But here’s the catch: if the server uses inefficient serialization methods, it can lead to <strong>latency spikes</strong>, <strong>high CPU usage</strong>, and <strong>memory bloat</strong>. Let’s break down the problem and explore a solution.</p>
+<hr>
+<h3 id="the-problem-inefficient-serialization">
+  <strong>The Problem: Inefficient Serialization</strong>
+  
+</h3>
+<h3 id="traditional-approach-json">
+  <strong>Traditional Approach (JSON)</strong>
+  
+</h3>
+<p>In a typical setup, the server might process player updates like this:</p>
+<p><img src="/assets/posts/imported/cd061f93cabc68c6.png" alt="" loading="lazy" decoding="async"></p>
+<ol>
+<li><strong>Deserialize</strong> read request metadata for player and game validation</li>
+<li><strong>Serialize</strong> player state to JSON bytes for temporary storage in a queue</li>
+<li><strong>Deserialize</strong> JSON back to a struct when reading from the queue</li>
+<li><strong>Process</strong> the data (ex. validate positions, apply game logic)
+<strong>Reserialize</strong> the processed data to JSON for broadcasting to clients</li>
+</ol>
+<h4 id="issues-with-this-approach">
+  <strong>Issues with This Approach</strong>
+  
+</h4>
+<ul>
+<li><strong>4 conversions</strong>: Deserialize → Serialize → Deserialize → Reserialize</li>
+<li><strong>JSON overhead</strong>: Field names like <code>"position"</code> are repeated in every packet, wasting bandwidth</li>
+<li><strong>High CPU usage</strong>: Parsing JSON and creating temporary objects strains the CPU</li>
+<li><strong>Garbage collection pressure</strong>: Frequent allocations and deallocations slow down the system</li>
+</ul>
+<hr>
+<h2 id="the-solution-custom-binary-serialization">
+  <strong>The Solution: Custom Binary Serialization</strong>
+  
+</h2>
+<p>To overcome these challenges, we can design a <strong>compact binary format</strong> that minimizes conversions and memory overhead. Instead of using JSON, we’ll encode player states directly into bytes, avoiding intermediate data structures.</p>
+<hr>
+<h3 id="step-1-define-the-data-structure">
+  <strong>Step 1: Define the Data Structure</strong>
+  
+</h3>
+<p>Let’s start by defining the structure of a player update:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>type</span> PlayerUpdate <span>struct</span> {
+</span></span><span><span>  PlayerID  <span>uint32</span>    <span>// 4 bytes</span>
+</span></span><span><span>  Position  [3]<span>int16</span>  <span>// 6 bytes (x, y, z as 16-bit integers)</span>
+</span></span><span><span>  Health    <span>uint8</span>     <span>// 1 byte</span>
+</span></span><span><span>  Action    <span>uint8</span>     <span>// 1 byte (e.g., 0=idle, 1=attacking)</span>
+</span></span><span><span>}
+</span></span><span><span><span>// Total size: 12 bytes per update.</span>
+</span></span></code></pre></div><p>This structure is <strong>fixed in size</strong>, making it easy to encode and decode.</p>
+<hr>
+<h3 id="step-2-serialize-to-a-binary-format">
+  <strong>Step 2: Serialize to a Binary Format</strong>
+  
+</h3>
+<p>Instead of JSON, we’ll write raw bytes with a strict layout:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span>[ PlayerID (4 bytes) | Position (6 bytes) | Health (1 byte) | Action (1 byte) ]
+</span></span></code></pre></div><p>Here’s how we encode the data in Go-like pseudocode:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>func</span> (p *PlayerUpdate) Encode() []<span>byte</span> {
+</span></span><span><span>  buf := make([]<span>byte</span>, 12)
+</span></span><span><span>  binary.BigEndian.PutUint32(buf[0:4], p.PlayerID)
+</span></span><span><span>  binary.BigEndian.PutUint16(buf[4:6], uint16(p.Position[0]))
+</span></span><span><span>  binary.BigEndian.PutUint16(buf[6:8], uint16(p.Position[1]))
+</span></span><span><span>  binary.BigEndian.PutUint16(buf[8:10], uint16(p.Position[2]))
+</span></span><span><span>  buf[10] = p.Health
+</span></span><span><span>  buf[11] = p.Action
+</span></span><span><span>  <span>return</span> buf
+</span></span><span><span>}
+</span></span></code></pre></div><hr>
+<h3 id="step-3-asynchronous-flow-with-memory-reuse">
+  <strong>Step 3: Asynchronous Flow with Memory Reuse</strong>
+  
+</h3>
+<p>Instead of storing JSON in the queue, we’ll store the raw bytes. Here’s the optimized flow:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span>Incoming Update → Encode to Binary → Save Bytes to Queue → Read Bytes → Process → Send Bytes to Clients
+</span></span></code></pre></div><h4 id="key-optimizations">
+  <strong>Key Optimizations</strong>
+  
+</h4>
+<ol>
+<li><strong>Zero Deserialization</strong>: The server processes data directly from the byte stream (e.g., extract <code>PlayerID</code> without parsing the entire struct).</li>
+<li><strong>Memory Pool</strong>: Reuse byte buffers to avoid allocations.</li>
+</ol>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>var</span> bufferPool = sync.Pool{
+</span></span><span><span>  New: <span>func</span>() <span>interface</span>{} { <span>return</span> make([]<span>byte</span>, 12) },
+</span></span><span><span>}
+</span></span><span><span>
+</span></span><span><span><span>func</span> EncodeWithPool(p *PlayerUpdate) []<span>byte</span> {
+</span></span><span><span>  buf := bufferPool.Get().([]<span>byte</span>)
+</span></span><span><span>  <span>defer</span> bufferPool.Put(buf)
+</span></span><span><span>  <span>// Write data to buf...</span>
+</span></span><span><span>  <span>return</span> buf
+</span></span><span><span>}
+</span></span></code></pre></div><ol start="3">
+<li><strong>Batch Updates</strong>: Encode multiple player updates into a single packet with headers:</li>
+</ol>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span>[Header: Packet Size (4B) | Player Count (2B)] → [Player 1 (12B)] → [Player 2 (12B)] → ...
+</span></span></code></pre></div><hr>
+<h3 id="step-4-deserialization-client-side">
+  <strong>Step 4: Deserialization (Client Side)</strong>
+  
+</h3>
+<p>Clients receive the binary stream and decode it efficiently:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>func</span> DecodeBatch(data []<span>byte</span>) []PlayerUpdate {
+</span></span><span><span>  count := int(binary.BigEndian.Uint16(data[4:6]))
+</span></span><span><span>  updates := make([]PlayerUpdate, count)
+</span></span><span><span>  <span>for</span> i := 0; i &lt; count; i++ {
+</span></span><span><span>    offset := 6 + i*12
+</span></span><span><span>    updates[i].PlayerID = binary.BigEndian.Uint32(data[offset:offset+4]))
+</span></span><span><span>    updates[i].Position[0] = int16(binary.BigEndian.Uint16(data[offset+4:offset+6]))
+</span></span><span><span>    <span>// ... decode other fields</span>
+</span></span><span><span>  }
+</span></span><span><span>  <span>return</span> updates
+</span></span><span><span>}
+</span></span></code></pre></div><hr>
+<h2 id="benefits-of-binary-serialization">
+  <strong>Benefits of Binary Serialization</strong>
+  
+</h2>
+<ul>
+<li><strong>Efficiency</strong>: Binary formats are more compact and faster to encode/decode than text-based formats like JSON</li>
+<li><strong>Lower Latency</strong>: Faster processing means updates reach clients quicker</li>
+<li><strong>Reduced Disk I/O</strong>: Binary data takes up less space, reducing the load on storage systems</li>
+</ul>
+<hr>
+<h2 id="performance-gains">
+  <strong>Performance Gains</strong>
+  
+</h2>
+<table>
+  <thead>
+      <tr>
+          <th>Metric</th>
+          <th>JSON Approach</th>
+          <th>Custom Binary</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td>CPU Usage</td>
+          <td>High (parsing JSON)</td>
+          <td>Low (direct byte access)</td>
+      </tr>
+      <tr>
+          <td>Memory/Update</td>
+          <td>~50-100 bytes</td>
+          <td>12 bytes</td>
+      </tr>
+      <tr>
+          <td>Latency</td>
+          <td>10-20ms per batch</td>
+          <td>1-2ms per batch</td>
+      </tr>
+      <tr>
+          <td>GC Pressure</td>
+          <td>High (many allocations)</td>
+          <td>Near-zero (pooling)</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h2 id="key-takeaways">
+  <strong>Key Takeaways</strong>
+  
+</h2>
+<ol>
+<li><strong>Avoid Intermediate Formats</strong>: Skip JSON for internal queues. Use raw bytes with a strict layout</li>
+<li><strong>Memory Pools</strong>: Reuse buffers to reduce allocations and GC pressure</li>
+<li><strong>Batch Processing</strong>: Encode multiple updates into a single packet to amortize overhead</li>
+<li><strong>Direct Byte Access</strong>: Extract fields without full deserialization (e.g., read <code>PlayerID</code> directly from bytes 0-4)</li>
+</ol>
+<hr>
+<h2 id="conclusion">
+  <strong>Conclusion</strong>
+  
+</h2>
+<p>Efficient serialization is the backbone of high-performance systems. By moving away from text-based formats like JSON and embracing <strong>custom binary protocols</strong>, you can drastically reduce latency, CPU usage, and memory overhead. Whether you’re building a real-time game, a video streaming service, or a distributed database, these principles will help you scale efficiently.</p>
+
+      </div></main></div></div></body>
+</html>

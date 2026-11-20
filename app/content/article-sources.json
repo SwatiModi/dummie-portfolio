@@ -1,0 +1,98 @@
+{
+  "importedAt": "2026-10-10T15:19:07.063Z",
+  "sitemap": "https://swatimodi.com/sitemap.xml",
+  "posts": [
+    {
+      "url": "https://swatimodi.com/posts/lsm_trees/",
+      "title": "Log-Structured Merge Trees (LSM Trees): The Write-Optimized Database Engine",
+      "sourceSha256": "2dc0dae666dd219e8fe54f58f5606752cf2fb5587ddfc5ddd6dced6885e14ddd",
+      "bodyTextSha256": "c8ff0186a119917a2e062295da70864446d5a38c7d3454839e07bfe0177ae3f1",
+      "words": 1004,
+      "assets": [
+        {
+          "source": "https://swatimodi.com/images/image-2.png",
+          "local": "/assets/posts/imported/4a31ea1d99ade8e0.png",
+          "alt": ""
+        }
+      ]
+    },
+    {
+      "url": "https://swatimodi.com/posts/go-select-demystified/",
+      "title": "Go's select statement: Demystified",
+      "sourceSha256": "72063d003e1f49e17176eb8083699980641e1602df22f212451bc7a6ac7039dc",
+      "bodyTextSha256": "4fb01270953ac857369d1c78eb2d0337a35c2bac47908be19d4695928baca029",
+      "words": 941,
+      "assets": []
+    },
+    {
+      "url": "https://swatimodi.com/posts/serialization-vs-encoding-vs-marshaling/",
+      "title": "Serialization vs Encoding vs Marshalling",
+      "sourceSha256": "eb6a546d1e8e58029d8b8359b78e41f37f78208566b8f3bdf6d9f1418ed5e0b1",
+      "bodyTextSha256": "6cedbdf4e3f20d85f4f0b3f7bb73698b72bad40375e83cfaaae9eaaa394a24d4",
+      "words": 418,
+      "assets": []
+    },
+    {
+      "url": "https://swatimodi.com/posts/serialization-at-scale-techniques-for-high-throughput-systems/",
+      "title": "Serialization at Scale: Techniques for High-Throughput Systems",
+      "sourceSha256": "ba3d1dfe7349341a036102f91b27d936259ef072e34e90f6428d7f9c15601b0b",
+      "bodyTextSha256": "7b253b016f4ba1ad06b9579ac0caf8c1ff6b46b59f56597de291b672bf23a935",
+      "words": 817,
+      "assets": [
+        {
+          "source": "https://swatimodi.com/images/image.png",
+          "local": "/assets/posts/imported/cd061f93cabc68c6.png",
+          "alt": ""
+        }
+      ]
+    },
+    {
+      "url": "https://swatimodi.com/posts/technical-deep-dive-scaling-go-app/",
+      "title": "Technical Deep-Dive- Scaling a High-Throughput Go Application",
+      "sourceSha256": "20bce2fd5f7fd160ea108e04cc77de67549984a601dbe200d51177f88aeb3e03",
+      "bodyTextSha256": "d3a4f928be70976469b287bbc7130c3a8fa0c5e6e49654b27424423d33945afd",
+      "words": 1676,
+      "assets": []
+    },
+    {
+      "url": "https://swatimodi.com/posts/golang-unbuffered-channels/",
+      "title": "Go Unbuffered Channels: Why They Need a Receiver",
+      "sourceSha256": "4bb99d17a84535aa4a8151caaf4f1037768398774f00c91d933ea7d1f762d32e",
+      "bodyTextSha256": "25a26ca8fc77630463f36cc4803b16ffa4a322dacccccf992eadc5ebf3e36c74",
+      "words": 443,
+      "assets": []
+    },
+    {
+      "url": "https://swatimodi.com/posts/go-concurrency--locks-lock-free-and-everything-in-between/",
+      "title": "Go Concurrency: Locks, Lock-free and everything in-between",
+      "sourceSha256": "191c38da72fb1f2354d9ed306065b192273662935c3b37794a88306b0260f4a0",
+      "bodyTextSha256": "96a02a43b4f7cc20bcd9c73737326bbd9c226261b4c4587f46c446907e1f729d",
+      "words": 12,
+      "assets": []
+    },
+    {
+      "url": "https://swatimodi.com/posts/metric-cardinality-counter-in-timeseries-database/",
+      "title": "How we tame high cardinality in time series databases",
+      "sourceSha256": "0e5bcd3842aaf0b42b5825ee4881a9d72574efd9caa75aab7a61a28f57a821e1",
+      "bodyTextSha256": "62858225cc4ca20c66df262303d5a4a97309a1fe04e45e3a56418504d6668ae4",
+      "words": 12,
+      "assets": []
+    },
+    {
+      "url": "https://swatimodi.com/posts/virtual-background-app/",
+      "title": "Virtual Background App",
+      "sourceSha256": "dbbb4d8cfec0d45b4e41cba6cfea33a190b32dd1c04d9a289317e4c0cf0e1757",
+      "bodyTextSha256": "0dbb347ffce8fe6c0391ffe5b08b40999b17cb16c87fbac2c8b65b18a312f740",
+      "words": 15,
+      "assets": []
+    },
+    {
+      "url": "https://swatimodi.com/posts/google-mediapipe/",
+      "title": "Getting started with MediaPipe",
+      "sourceSha256": "49b20ff69661fd00e90aef165c066f46c7c7b06dead2b75f109de764c45e95c3",
+      "bodyTextSha256": "41296994f65ea207d1cab185c359ffbaff6d313016aca97b2ebe29d00f374979",
+      "words": 15,
+      "assets": []
+    }
+  ]
+}

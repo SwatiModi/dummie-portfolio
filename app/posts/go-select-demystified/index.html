@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#faf9f5">
+<meta name="description" content="Real-World Use, Tricky Parts, and Under-the-Hood Magic">
+<meta name="author" content="Swati Modi">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Go&#39;s select statement: Demystified">
+<meta property="og:description" content="Real-World Use, Tricky Parts, and Under-the-Hood Magic">
+<meta property="article:published_time" content="2025-05-16T12:08:47+05:30">
+<link rel="canonical" href="https://swatimodi.com/posts/go-select-demystified/">
+<title>Go&#39;s select statement: Demystified — Swati Modi</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/wellbeing-content.js" defer></script>
+<script src="/books-content.js" defer></script>
+<script src="/posts-content.js" defer></script>
+<script src="/site.js" defer></script>
+<script src="/interactions.js" defer></script>
+</head>
+<body><div id="app"><div class="wrap"><main class="post-page"><a class="text-link" href="/notes#writing">← All writing</a><header class="post-heading"><p class="tiny-label">May 16, 2025 · Swati Modi</p><h1>Go&#39;s select statement: Demystified</h1></header><div class="post-body" data-post-content>
+        
+        <p>Go’s <code>select</code> statement is one of the most elegant concurrency primitives available—simple to use but deeply powerful for orchestrating multiple asynchronous operations. This post explores:</p>
+<ul>
+<li>How <code>select</code> works in real-world systems</li>
+<li>What actually becomes a goroutine</li>
+<li>Prioritization tricks</li>
+<li>Tricky behavior like pseudorandom selection</li>
+<li>Deep dive into blocking mechanics</li>
+<li>Precise comparisons to <code>if-else</code>/<code>switch</code></li>
+</ul>
+<hr>
+<h2 id="real-world-use-cases">
+  Real-World Use Cases
+  
+</h2>
+<h3 id="1-timeouts-and-context-aware-operations">
+  1. Timeouts and Context-Aware Operations
+  
+</h3>
+<p>Use <code>select</code> to respect <code>context.Context</code> cancellation while waiting for a result:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span>responseChan := make(<span>chan</span> <span>string</span>)
+</span></span><span><span>
+</span></span><span><span><span>go</span> <span>func</span>() {
+</span></span><span><span>	time.Sleep(3 * time.Second) <span>// Simulate work</span>
+</span></span><span><span>	responseChan &lt;- <span>"RPC Response"</span>
+</span></span><span><span>}()
+</span></span><span><span>
+</span></span><span><span><span>select</span> {
+</span></span><span><span><span>case</span> res := &lt;-responseChan:
+</span></span><span><span>	fmt.Println(<span>"Received:"</span>, res)
+</span></span><span><span><span>case</span> &lt;-time.After(2 * time.Second):
+</span></span><span><span>	fmt.Println(<span>"Request timed out"</span>)
+</span></span><span><span>}
+</span></span></code></pre></div><p>Or better yet, pass a <code>context.Context</code>:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>select</span> {
+</span></span><span><span><span>case</span> res := &lt;-responseChan:
+</span></span><span><span>	fmt.Println(<span>"Received:"</span>, res)
+</span></span><span><span><span>case</span> &lt;-ctx.Done():
+</span></span><span><span>	fmt.Println(<span>"Cancelled:"</span>, ctx.Err())
+</span></span><span><span>}
+</span></span></code></pre></div><hr>
+<h3 id="2-stream-consumption-from-multiple-sources-multiplexing">
+  2. Stream Consumption from Multiple Sources (Multiplexing)
+  
+</h3>
+<p>Instead of multiple loops for multiple streams, use <code>select</code> to multiplex:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>func</span> consume(topic1, topic2 &lt;-<span>chan</span> <span>string</span>) {
+</span></span><span><span>	<span>for</span> {
+</span></span><span><span>		<span>select</span> {
+</span></span><span><span>		<span>case</span> msg := &lt;-topic1:
+</span></span><span><span>			fmt.Println(<span>"Topic 1:"</span>, msg)
+</span></span><span><span>		<span>case</span> msg := &lt;-topic2:
+</span></span><span><span>			fmt.Println(<span>"Topic 2:"</span>, msg)
+</span></span><span><span>		}
+</span></span><span><span>	}
+</span></span><span><span>}
+</span></span></code></pre></div><hr>
+<h3 id="3-handling-cancellation-before-work-prioritizing-cases">
+  3. Handling Cancellation Before Work (Prioritizing Cases)
+  
+</h3>
+<p>You can <em>prioritize</em> a <code>ctx.Done()</code> by using a <code>default</code> check beforehand:</p>
+<p><a href="https://gist.github.com/SwatiModi/2cb143f24f97aead42826ab0ca4ba299" rel="noopener noreferrer">complete code</a></p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>func</span> (p *ConcPool) GetLeaseWithCtx(ctx context.Context) <span>error</span> {
+</span></span><span><span>	<span>select</span> {
+</span></span><span><span>	<span>case</span> &lt;-ctx.Done(): <span>// Prioritize this check</span>
+</span></span><span><span>		<span>return</span> ctx.Err()
+</span></span><span><span>	<span>default</span>:
+</span></span><span><span>	}
+</span></span><span><span>
+</span></span><span><span>	<span>select</span> {
+</span></span><span><span>	<span>case</span> &lt;-ctx.Done():
+</span></span><span><span>		<span>return</span> ctx.Err()
+</span></span><span><span>	<span>case</span> &lt;-p.ch:
+</span></span><span><span>		<span>return</span> <span>nil</span>
+</span></span><span><span>	}
+</span></span><span><span>}
+</span></span></code></pre></div><h3 id="why-this-works">
+  Why this works:
+  
+</h3>
+<p>The outer <code>select</code> + <code>default</code> is a <strong>non-blocking peek</strong>: if the context is already cancelled, fail fast. The second <code>select</code> blocks <em>only if necessary</em>, ensuring cancellation is always respected <em>first</em>.</p>
+<h3 id="4-watch-out-for-busy-loops">
+  4. Watch out for busy loops!
+  
+</h3>
+<p>Using default without a blocking operation (like time.Sleep) creates a CPU-hogging loop. Example:</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>// ❌ Bad - burns CPU</span>
+</span></span><span><span><span>for</span> {
+</span></span><span><span>    <span>select</span> {
+</span></span><span><span>    <span>case</span> v := &lt;-ch:
+</span></span><span><span>        process(v)
+</span></span><span><span>    <span>default</span>: <span>// Runs immediately if no data</span>
+</span></span><span><span>    }
+</span></span><span><span>}
+</span></span><span><span>
+</span></span><span><span><span>// ✅ Better - adds delay</span>
+</span></span><span><span><span>for</span> {
+</span></span><span><span>    <span>select</span> {
+</span></span><span><span>    <span>case</span> v := &lt;-ch:
+</span></span><span><span>        process(v)
+</span></span><span><span>    <span>default</span>:
+</span></span><span><span>        time.Sleep(10 * time.Millisecond) <span>// Throttle CPU</span>
+</span></span><span><span>    }
+</span></span><span><span>}
+</span></span></code></pre></div><p><strong>Key point</strong>: Always pair default with blocking or rate-limiting in loops.</p>
+<hr>
+<h2 id="under-the-hood-exactly-how-blocking-works">
+  Under the Hood: Exactly How Blocking Works
+  
+</h2>
+<h3 id="what-becomes-a-goroutine">
+  What Becomes a Goroutine?
+  
+</h3>
+<ul>
+<li><strong>Your function becomes a goroutine</strong> if invoked using <code>go fn()</code>.</li>
+<li><strong>Each <code>case</code> in <code>select</code> executes in the current goroutine</strong>; the runtime does not spin up new goroutines per case.</li>
+<li><strong>However</strong>, the Go runtime manages <em>wait queues</em> under the hood for channels, which is where your current goroutine is parked.</li>
+</ul>
+<h3 id="when-no-channel-is-ready">
+  When No Channel Is Ready:
+  
+</h3>
+<ol>
+<li>
+<p><strong>Goroutine Parking</strong>:</p>
+<ul>
+<li>The runtime adds the goroutine to <strong>wait queues</strong> for all channels in the <code>select</code></li>
+<li>The goroutine is then suspended using <code>gopark</code>, meaning it is no longer occupying an OS thread. This frees up the thread to execute other runnable goroutines while the current one waits.</li>
+</ul>
+</li>
+<li>
+<p><strong>Wakeup Mechanism</strong>:</p>
+<ul>
+<li>When any channel becomes ready, the runtime:
+<ol>
+<li>Removes the goroutine from other channels’ wait queues</li>
+<li>Marks it runnable with <code>goready</code></li>
+<li>Schedules it for execution</li>
+</ol>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>Scheduler Behavior</strong>:</p>
+<ul>
+<li>No CPU cycles are consumed while parked</li>
+<li>Works with Go’s M:N scheduler for efficiency</li>
+</ul>
+</li>
+</ol>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>// Runtime pseudocode (simplified)</span>
+</span></span><span><span><span>func</span> selectgo(cases []scase) {
+</span></span><span><span>    <span>// 1. Lock all channels</span>
+</span></span><span><span>    <span>// 2. Add goroutine to all wait queues</span>
+</span></span><span><span>    <span>for</span> _, c := <span>range</span> cases {
+</span></span><span><span>        c.<span>chan</span>.sudog.enqueue(g)
+</span></span><span><span>    }
+</span></span><span><span>    <span>// 3. Park goroutine</span>
+</span></span><span><span>    gopark(selparkcommit)
+</span></span><span><span>    <span>// 4. When awakened:</span>
+</span></span><span><span>    <span>//    - Dequeue from other channels</span>
+</span></span><span><span>    <span>//    - Return selected case</span>
+</span></span><span><span>}
+</span></span></code></pre></div><hr>
+<h2 id="tricky-behavior">
+  Tricky Behavior
+  
+</h2>
+<h3 id="1-pseudorandom-selection">
+  1. Pseudorandom Selection
+  
+</h3>
+<p>If <strong>multiple channels are ready</strong>, Go picks one <strong>pseudorandomly</strong>. This ensures <strong>fairness</strong> but means:</p>
+<blockquote>
+<p>You can’t depend on channel order inside <code>select</code>. It’s not top-down or round-robin.</p></blockquote>
+<p>If you need actual <strong>prioritization</strong>, see the <code>ctx.Done()</code> trick above.</p>
+<p><strong>Example showing bias:</strong></p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span>ch1, ch2 := make(<span>chan</span> <span>int</span>), make(<span>chan</span> <span>int</span>)
+</span></span><span><span><span>go</span> <span>func</span>() { <span>for</span> { ch1 &lt;- 1 } }()
+</span></span><span><span><span>go</span> <span>func</span>() { <span>for</span> { ch2 &lt;- 2 } }()
+</span></span><span><span>
+</span></span><span><span>counts := make(<span>map</span>[<span>int</span>]<span>int</span>)
+</span></span><span><span><span>for</span> i := 0; i &lt; 1000; i++ {
+</span></span><span><span>    <span>select</span> {
+</span></span><span><span>    <span>case</span> &lt;-ch1: counts[1]++
+</span></span><span><span>    <span>case</span> &lt;-ch2: counts[2]++
+</span></span><span><span>    }
+</span></span><span><span>}
+</span></span><span><span>fmt.Println(counts) <span>// e.g., map[1:512 2:488]</span>
+</span></span></code></pre></div><p>The selection is uniform across ready cases at each invocation of <code>select</code>, but over time, slight deviations can occur due to runtime timing and scheduling effects.</p>
+<blockquote>
+<p>Even though Go randomizes the order of ready cases, the runtime does not maintain long-term fairness (e.g., round-robin or weighted scheduling). If one channel is consistently faster, it might dominate in the long run.</p></blockquote>
+<h3 id="2-blocking-vs-non-blocking">
+  2. Blocking vs Non-blocking
+  
+</h3>
+<table>
+  <thead>
+      <tr>
+          <th>Operation</th>
+          <th>Behavior</th>
+          <th>Notes</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><code>select{}</code></td>
+          <td>Blocks forever (deadlock)</td>
+          <td>No cases = goroutine parks forever</td>
+      </tr>
+      <tr>
+          <td><code>select{default:}</code></td>
+          <td>Never blocks</td>
+          <td>Acts like non-blocking poll</td>
+      </tr>
+      <tr>
+          <td>Unbuffered channel</td>
+          <td>Blocks until sender/receiver pair</td>
+          <td></td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h2 id="select-vs-if-else-vs-switch">
+  <code>select</code> vs <code>if-else</code> vs <code>switch</code>
+  
+</h2>
+<h3 id="if-else-and-switch">
+  <code>if-else</code> and <code>switch</code>:
+  
+</h3>
+<ul>
+<li>Evaluate expressions sequentially.</li>
+<li>Cannot <em>wait</em> for asynchronous data.</li>
+<li>Only work with immediately available values.</li>
+</ul>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>if</span> x &gt; 0 {
+</span></span><span><span>	<span>// Runs if condition is met</span>
+</span></span><span><span>} <span>else</span> {
+</span></span><span><span>	<span>// Otherwise</span>
+</span></span><span><span>}
+</span></span></code></pre></div><h3 id="select">
+  <code>select</code>:
+  
+</h3>
+<ul>
+<li>Waits for channels to be ready.</li>
+<li>Executes <strong>exactly one</strong> case whose channel is ready.</li>
+<li>If multiple channels are ready, picks <strong>one at random</strong>.</li>
+<li>If none are ready and there’s no <code>default</code>, it <strong>blocks</strong>.</li>
+</ul>
+<hr>
+<h2 id="what-to-watch-for">
+  What to Watch For
+  
+</h2>
+<table>
+  <thead>
+      <tr>
+          <th>Problem</th>
+          <th>What to Watch For</th>
+          <th>Fix / Best Practice</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><strong>Deadlock</strong></td>
+          <td>No goroutines writing to channels in select block</td>
+          <td>Always run producers in goroutines</td>
+      </tr>
+      <tr>
+          <td><strong>Starvation</strong></td>
+          <td>One channel dominates if others are slow</td>
+          <td>Use buffers or add backpressure logic</td>
+      </tr>
+      <tr>
+          <td><strong>Ordering</strong></td>
+          <td>Channels are not prioritized or ordered</td>
+          <td>Use <code>select + default</code> pattern to peek first</td>
+      </tr>
+      <tr>
+          <td><strong>Debugging</strong></td>
+          <td>Pseudorandom case selection causes flaky behavior</td>
+          <td>Log or test channel readiness explicitly</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h2 id="summary">
+  Summary
+  
+</h2>
+<p>Go’s <code>select</code> isn’t just a tool—it’s a concurrency mindset. It lets you:</p>
+<ul>
+<li>Wait for multiple operations at once</li>
+<li>React to whichever completes first</li>
+<li>Handle cancellation and timeouts cleanly</li>
+<li>Prioritize important signals using patterns like <code>select + default</code></li>
+</ul>
+<p>But with great power comes subtle traps: deadlocks, randomness, and misuse can bite.</p>
+<p>Understanding what becomes a goroutine, how channels are scheduled, and how to prioritize safely can make your Go systems <strong>concurrent, correct, and clear</strong>.</p>
+
+      </div></main></div></div></body>
+</html>

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#faf9f5">
+<meta name="description" content="An in-depth look at LSM Trees, why they excel at write-heavy workloads, and how they differ from traditional B-Trees.">
+<meta name="author" content="Swati Modi">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Log-Structured Merge Trees (LSM Trees): The Write-Optimized Database Engine">
+<meta property="og:description" content="An in-depth look at LSM Trees, why they excel at write-heavy workloads, and how they differ from traditional B-Trees.">
+<meta property="article:published_time" content="2025-05-30T14:56:03+05:30">
+<link rel="canonical" href="https://swatimodi.com/posts/lsm_trees/">
+<title>Log-Structured Merge Trees (LSM Trees): The Write-Optimized Database Engine — Swati Modi</title>
+<link rel="stylesheet" href="/styles.css">
+<script src="/wellbeing-content.js" defer></script>
+<script src="/books-content.js" defer></script>
+<script src="/posts-content.js" defer></script>
+<script src="/site.js" defer></script>
+<script src="/interactions.js" defer></script>
+</head>
+<body><div id="app"><div class="wrap"><main class="post-page"><a class="text-link" href="/notes#writing">← All writing</a><header class="post-heading"><p class="tiny-label">May 30, 2025 · Swati Modi</p><h1>Log-Structured Merge Trees (LSM Trees): The Write-Optimized Database Engine</h1></header><div class="post-body" data-post-content>
+        
+        <h3 id="introduction-why-we-need-lsm-trees">
+  Introduction: Why We Need LSM Trees
+  
+</h3>
+<p>Imagine you are managing a massive list of contacts.</p>
+<ul>
+<li><strong>B-Trees</strong> are like a meticulously organized address book. Every contact has a fixed spot. Great for finding someone fast, but if you are constantly adding new contacts or updating addresses, you are always erasing, inserting, and reorganizing pages. This leads to slow, random writes.</li>
+<li><strong>LSM Trees</strong> are different. New contacts go into a “new arrivals” pile in your hand (memory). When that pile gets big, you quickly write it down on a new sheet of paper (an immutable file) and add it to a stack of “recent additions.” Periodically, in the background, you merge these piles to remove duplicates and organize them. This makes adding new contacts incredibly fast, as you are mostly just appending.</li>
+</ul>
+<p>This fundamental difference means LSM Trees are built for <strong>speedy writes</strong>, unlike B-Trees which prioritize reads.</p>
+<hr>
+<h3 id="why-b-trees-fall-short-for-writes">
+  Why B-Trees fall short for writes
+  
+</h3>
+<p>B-Trees struggle with write-heavy workloads because they perform <strong>in-place updates</strong>, leading to:</p>
+<ul>
+<li><strong>Random disk writes:</strong> Slow, especially on HDDs.</li>
+<li><strong>Page splits &amp; double-writes:</strong> More I/O overhead.</li>
+<li><strong>Write amplification:</strong> One logical write triggers multiple physical disk writes.</li>
+</ul>
+<p>LSM Trees flip this by <strong>buffering writes in memory</strong> and <strong>deferring sorting/merging</strong> to background tasks. This results in:</p>
+<ul>
+<li><strong>Fast sequential writes.</strong></li>
+<li><strong>Better compression.</strong></li>
+<li><strong>Tunable read/write trade-offs.</strong></li>
+</ul>
+<hr>
+<h3 id="how-lsm-trees-work-the-basics">
+  How LSM Trees Work (The Basics)
+  
+</h3>
+<ol>
+<li><strong>MemTable (In-Memory):</strong> All writes first hit this sorted memory buffer (often a skip list).</li>
+<li><strong>WAL(Write-Ahead Log):</strong> Every write also appends to a disk-based log for crash recovery. If the system fails, we replay the WAL to restore the MemTable.</li>
+<li><strong>SSTables (Immutable Sorted Files):</strong> When the MemTable fills, it’s flushed to disk as an SSTable. These files are always sorted and never modified. Each contains data blocks, an index, metadata (like Bloom filters), and a footer.</li>
+</ol>
+<p><img src="/assets/posts/imported/4a31ea1d99ade8e0.png" alt="" loading="lazy" decoding="async"></p>
+<ol start="4">
+<li><strong>Levels &amp; Compaction:</strong> SSTables are organized into levels. <strong>Level 0</strong> files (from MemTable flushes) can have overlapping keys. <strong>Higher levels (L1+)</strong> typically have non-overlapping, consolidated files.
+<ul>
+<li><strong>Compaction</strong> is a crucial background process that merges SSTables, discards obsolete data, and reduces read costs.</li>
+</ul>
+</li>
+</ol>
+<hr>
+<h3 id="compaction-strategies">
+  Compaction strategies
+  
+</h3>
+<ul>
+<li><strong>Size-Tiered (STCS):</strong> Merges similarly sized SSTables.
+<ul>
+<li><strong>Pros:</strong> Fast writes, less write amplification.</li>
+<li><strong>Cons:</strong> Higher space usage, potentially slower reads (more files to check).</li>
+</ul>
+</li>
+<li><strong>Leveled (LCS):</strong> Merges SSTables from one level into the next, ensuring non-overlapping keys in higher levels.
+<ul>
+<li><strong>Pros:</strong> Lower read amplification, better space utilization.</li>
+<li><strong>Cons:</strong> Higher write amplification (more data rewritten).</li>
+</ul>
+</li>
+<li><strong>Hybrid:</strong> Many systems use STCS for L0 (fast ingest) and LCS for higher levels (better reads).</li>
+</ul>
+<h3 id="how-reads-work">
+  How Reads Work
+  
+</h3>
+<p>Reads involve checking the <strong>MemTable</strong>, then <strong>Immutable MemTables</strong>, and finally iterating through <strong>SSTables</strong> from L0 upwards.</p>
+<ul>
+<li><strong>Bloom filters</strong> quickly rule out SSTables that don’t contain the key, avoiding unnecessary disk I/O.</li>
+<li>A <strong>merge iterator</strong> combines results from all relevant sources, presenting the most recent version of a key.</li>
+<li><strong>Block caches</strong> for hot data and <strong>key compression</strong> further optimize reads.</li>
+</ul>
+<hr>
+<h3 id="-lsm-vs-b-tree-when-to-use-what">
+  🧾 LSM vs. B-Tree: When to Use What
+  
+</h3>
+<table>
+  <thead>
+      <tr>
+          <th>Feature</th>
+          <th>LSM Tree</th>
+          <th>B-Tree (e.g., InnoDB)</th>
+      </tr>
+  </thead>
+  <tbody>
+      <tr>
+          <td><strong>Writes</strong></td>
+          <td>Sequential, fast, buffered</td>
+          <td>Random, in-place, can be slow</td>
+      </tr>
+      <tr>
+          <td><strong>Reads</strong></td>
+          <td>Slower (multiple lookups), optimized by cache</td>
+          <td>Fast, direct lookup</td>
+      </tr>
+      <tr>
+          <td><strong>Compression</strong></td>
+          <td>High (due to batching)</td>
+          <td>Lower</td>
+      </tr>
+      <tr>
+          <td><strong>Write Amp.</strong></td>
+          <td>Higher (due to compactions)</td>
+          <td>Lower</td>
+      </tr>
+  </tbody>
+</table>
+<hr>
+<h3 id="advanced-details--tuning-very-relevant-to-rocksdb">
+  Advanced Details &amp; Tuning (very relevant to RocksDB)
+  
+</h3>
+<ul>
+<li>
+<p><strong>SSTable Indexing:</strong><br>
+LSM Trees store data in immutable, sorted files called <strong>SSTables</strong>. To make reads efficient, even across large datasets and multiple levels, SSTables use:</p>
+<ul>
+<li>
+<p><strong>Sparse Indexing:</strong> Rather than indexing every key, SSTables store in-memory pointers to the start of each data block, allowing quick binary search and minimal memory usage. This lets the system jump directly to the relevant block on disk instead of scanning the whole file.</p>
+</li>
+<li>
+<p><strong>Key Prefix Compression:</strong> Since keys in sorted order tend to share common prefixes (e.g., <code>user_123</code>, <code>user_124</code>), SSTables compress keys by storing shared prefixes once per block and delta-encoding the rest. This reduces disk space and improves I/O performance.</p>
+</li>
+</ul>
+</li>
+<li>
+<p><strong>Secondary Indexing in RocksDB:</strong> RocksDB doesn’t have native secondary indexes like relational databases. Instead, it’s typically implemented by creating <strong>separate column families</strong> (each an independent LSM Tree) that are sorted by the new secondary key. You would then query this “index” column family to find the primary key, then fetch the full record.</p>
+<div><pre tabindex="0" aria-label="Code example"><code><span><span><span>// Example: Writing to a secondary index column family in RocksDB using gorocksdb</span>
+</span></span><span><span>opts := gorocksdb.NewDefaultOptions()
+</span></span><span><span>opts.SetCreateIfMissing(<span>true</span>)
+</span></span><span><span>opts.SetCreateIfMissingColumnFamilies(<span>true</span>)
+</span></span><span><span>
+</span></span><span><span>dbPath := <span>"/tmp/rocksdb-example"</span>
+</span></span><span><span>
+</span></span><span><span>cfNames := []<span>string</span>{<span>"default"</span>, <span>"secondary_index"</span>}
+</span></span><span><span>cfOpts := []*gorocksdb.Options{opts, opts}
+</span></span><span><span>
+</span></span><span><span>db, cfHandles, err := gorocksdb.OpenDbColumnFamilies(opts, dbPath, cfNames, cfOpts)
+</span></span><span><span><span>if</span> err != <span>nil</span> {
+</span></span><span><span>    log.Fatal(err)
+</span></span><span><span>}
+</span></span><span><span><span>defer</span> db.Close()
+</span></span><span><span><span>defer</span> cfHandles[0].Destroy()
+</span></span><span><span><span>defer</span> cfHandles[1].Destroy()
+</span></span><span><span>
+</span></span><span><span>wo := gorocksdb.NewDefaultWriteOptions()
+</span></span><span><span>
+</span></span><span><span>secondaryKey := fmt.Sprintf(<span>"username_idx:Alice:%d"</span>, userID)
+</span></span><span><span>err = db.PutCF(wo, cfHandles[1], []byte(secondaryKey), []byte(<span>"user:123"</span>))
+</span></span><span><span><span>if</span> err != <span>nil</span> {
+</span></span><span><span>    log.Fatal(err)
+</span></span><span><span>}
+</span></span></code></pre></div></li>
+<li>
+<p><strong>Time-Series Use Case:</strong> LSM Trees are ideal for time-ordered data due to efficient sequential writes and range deletes (via tombstones) for old data. Many time-series databases, including some built on concepts similar to RocksDB, leverage this.</p>
+</li>
+<li>
+<p><strong>Compaction Tuning (Common RocksDB parameters):</strong> Tuning compaction is crucial for performance.</p>
+<ul>
+<li><code>max_background_compactions</code>: Controls the number of parallel background compaction threads.</li>
+<li><code>level0_file_num_compaction_trigger</code>: Number of L0 files that trigger compaction into L1.</li>
+<li><code>target_file_size_base</code>: Influences the size of SSTables at different levels.</li>
+<li><strong>SSD vs. HDD:</strong> On SSDs, increase <code>max_subcompactions &gt; 1</code> for parallel compaction. On HDDs, keep compaction serialized to avoid “seek storms.”</li>
+</ul>
+</li>
+<li>
+<p><strong>Observability:</strong> Monitor <code>write_stall_micros</code> (compaction backlog) and <code>write_amplification</code> (physical writes / logical writes) for performance debugging. Tools like <strong>RocksDB’s <code>ldb CLI</code></strong> and <strong>RocksDBExporter for Prometheus/Grafana</strong> provide vital insights.</p>
+</li>
+</ul>
+<hr>
+<h3 id="when-to-use-lsm-trees">
+  When to Use LSM Trees
+  
+</h3>
+<ul>
+<li>Your workload is <strong>write-heavy</strong> (logs, metrics, time-series, high-ingestion NoSQL).</li>
+<li>You can <strong>tolerate slightly higher read latency</strong> or have good caching.</li>
+<li>You are primarily using <strong>SSDs</strong> (they handle the random I/O from compaction better).</li>
+</ul>
+<p><strong>Avoid LSM Trees if:</strong></p>
+<ul>
+<li>You need <strong>consistent, ultra-low-latency random reads</strong> (traditional OLTP).</li>
+<li>You are on <strong>HDDs with high write throughput</strong> (compaction can thrash disks).</li>
+</ul>
+<hr>
+<h3 id="references">
+  References
+  
+</h3>
+<ul>
+<li><a href="https://www.youtube.com/watch?v=IHtVWGhG0Xg" rel="noopener noreferrer">CMU Database Systems Lecture: Storage II (LSM Trees)</a></li>
+<li><a href="https://15445.courses.cs.cmu.edu/fall2024/notes/04-storage2.pdf" rel="noopener noreferrer">CMU Storage Lecture Notes (PDF)</a>
+<ul>
+<li>Key topics: LSM write path, compaction trade-offs, Bloom filters.</li>
+<li>Formal definitions of write amplification and LSM invariants.</li>
+</ul>
+</li>
+<li><a href="https://github.com/SwatiModi/lsm-visualizer" rel="noopener noreferrer">LSM Tree Visualizer on GitHub</a>
+<ul>
+<li>Interactive tool to observe MemTable flushes, SSTable levels, and compaction.</li>
+</ul>
+</li>
+<li><a href="https://www.scylladb.com/glossary/sstable/" rel="noopener noreferrer">ScyllaDB: What are SSTables?</a>
+<ul>
+<li>Production-grade SSTable implementation details (partitioning, compression).</li>
+</ul>
+</li>
+<li><a href="https://github.com/facebook/rocksdb/wiki" rel="noopener noreferrer">RocksDB Wiki</a>
+<ul>
+<li>Tuning guides, compaction algorithms, and API documentation.</li>
+</ul>
+</li>
+</ul>
+
+      </div></main></div></div></body>
+</html>
