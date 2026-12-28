@@ -4,13 +4,25 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#faf9f5">
-<meta name="description" content="Go Channels 101">
+<meta name="description" content="Learn why Go’s unbuffered channels require a ready sender and receiver, how synchronization works and how to avoid common channel deadlocks.">
 <meta name="author" content="Swati Modi">
-<meta property="og:type" content="article">
-<meta property="og:title" content="Go Unbuffered Channels: Why They Need a Receiver">
-<meta property="og:description" content="Go Channels 101">
-<meta property="article:published_time" content="2024-03-12T12:08:47+05:30">
 <link rel="canonical" href="https://swatimodi.com/posts/golang-unbuffered-channels/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Swati Modi">
+<meta property="og:title" content="Go Unbuffered Channels: Why They Need a Receiver">
+<meta property="og:description" content="Learn why Go’s unbuffered channels require a ready sender and receiver, how synchronization works and how to avoid common channel deadlocks.">
+<meta property="og:url" content="https://swatimodi.com/posts/golang-unbuffered-channels/">
+<meta property="og:image" content="https://swatimodi.com/assets/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Swati Modi — software engineer, founder and technical writer">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Go Unbuffered Channels: Why They Need a Receiver">
+<meta name="twitter:description" content="Learn why Go’s unbuffered channels require a ready sender and receiver, how synchronization works and how to avoid common channel deadlocks.">
+<meta name="twitter:image" content="https://swatimodi.com/assets/og-image.png">
+<meta name="twitter:image:alt" content="Swati Modi — software engineer, founder and technical writer">
+<meta property="article:published_time" content="2024-03-12T12:08:47+05:30">
 <title>Go Unbuffered Channels: Why They Need a Receiver — Swati Modi</title>
 <link rel="stylesheet" href="/styles.css">
 <script src="/wellbeing-content.js" defer></script>

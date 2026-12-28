@@ -4,14 +4,26 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#faf9f5">
-<meta name="description" content="An in-depth look at LSM Trees, why they excel at write-heavy workloads, and how they differ from traditional B-Trees.">
+<meta name="description" content="Learn how Log-Structured Merge Trees support write-heavy workloads through memtables, sorted runs and compaction—and how they compare with B-trees.">
 <meta name="author" content="Swati Modi">
-<meta property="og:type" content="article">
-<meta property="og:title" content="Log-Structured Merge Trees (LSM Trees): The Write-Optimized Database Engine">
-<meta property="og:description" content="An in-depth look at LSM Trees, why they excel at write-heavy workloads, and how they differ from traditional B-Trees.">
-<meta property="article:published_time" content="2025-05-30T14:56:03+05:30">
 <link rel="canonical" href="https://swatimodi.com/posts/lsm_trees/">
-<title>Log-Structured Merge Trees (LSM Trees): The Write-Optimized Database Engine — Swati Modi</title>
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Swati Modi">
+<meta property="og:title" content="LSM Trees: The Write-Optimized Database Engine">
+<meta property="og:description" content="Learn how Log-Structured Merge Trees support write-heavy workloads through memtables, sorted runs and compaction—and how they compare with B-trees.">
+<meta property="og:url" content="https://swatimodi.com/posts/lsm_trees/">
+<meta property="og:image" content="https://swatimodi.com/assets/og-image.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Swati Modi — software engineer, founder and technical writer">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LSM Trees: The Write-Optimized Database Engine">
+<meta name="twitter:description" content="Learn how Log-Structured Merge Trees support write-heavy workloads through memtables, sorted runs and compaction—and how they compare with B-trees.">
+<meta name="twitter:image" content="https://swatimodi.com/assets/og-image.png">
+<meta name="twitter:image:alt" content="Swati Modi — software engineer, founder and technical writer">
+<meta property="article:published_time" content="2025-05-30T14:56:03+05:30">
+<title>LSM Trees: The Write-Optimized Database Engine — Swati Modi</title>
 <link rel="stylesheet" href="/styles.css">
 <script src="/wellbeing-content.js" defer></script>
 <script src="/books-content.js" defer></script>

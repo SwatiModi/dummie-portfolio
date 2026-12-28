@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dummie-portfolio",
+  "compatibility_date": "2025-01-01",
+  "assets": {
+    "directory": "./app",
+    "html_handling": "auto-trailing-slash"
+  }
+}
