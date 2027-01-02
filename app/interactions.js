@@ -13,6 +13,7 @@ const destinations = [
 ];
 const searchEntries = [
   ...destinations,
+  ...wellbeingContent.recipes.map(recipe => ({title: recipe.title, detail: `Recipe · ${recipe.category || 'From my kitchen'}`, href: `/wellbeing/recipes${recipe.id ? `#${recipe.id}` : ''}`, keywords: `food snack ${recipe.ingredients?.join(' ') || ''}`})),
   ...repos.map(([slug,title,tag,,year,fork]) => ({title, detail: `${year} · ${fork ? 'Fork' : 'Repository'} · ${tag}`, href: `https://github.com/SwatiModi/${slug}`, keywords: `${tag} ${year}`})),
   ...Object.entries(booksContent).flatMap(([shelf,entries]) => entries.map(book => ({title: book.title, detail: `Book · ${book.author || ''} · ${shelf === 'read' ? 'Read' : 'Want to read'}`, href: `/books#${shelf === 'read' ? 'read' : 'want-to-read'}`, keywords: 'reading bookshelf'}))),
   ...postsContent.map(post => ({title: post.title, detail: `${post.externalUrl ? 'External article' : 'Article'} · ${post.tags.slice(0,2).join(' · ')}`, href: postHref(post.slug), keywords: `${post.tags.join(' ')} ${post.description}`}))

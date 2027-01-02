@@ -62,7 +62,7 @@ const interests = [
   {id: 'writing', label: 'Writing', x: 83, y: 77, title: 'Writing & speaking', text: 'Technical posts and my GopherCon India concurrency talk.', href: '/notes', link: 'Read & watch'},
   {id: 'books', label: 'Books', x: 62, y: 97, title: 'My bookshelf', text: 'Books I’ve read and the ones I want to read.', href: '/books', link: 'Browse the shelves'},
   {id: 'fitness', label: 'Fitness', x: 27, y: 94, title: 'Exercises I do', text: 'Exercises I’ve learned and practise. Personal notes coming soon.', href: '/wellbeing/workouts', link: 'Exercise notes'},
-  {id: 'food', label: 'Food', x: 13, y: 65, title: 'What I cook & eat', text: 'Vegetarian meals focused on protein and fibre. Recipes coming soon.', href: '/wellbeing/recipes', link: 'From my kitchen'}
+  {id: 'food', label: 'Food', x: 13, y: 65, title: 'What I cook & eat', text: 'Vegetarian meals focused on protein and fibre. Recipes and snack notes from my kitchen.', href: '/wellbeing/recipes', link: 'From my kitchen'}
 ];
 
 function interestMap() {
@@ -132,11 +132,20 @@ function escapeText(value) {
   return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
 
+function recipeCard(entry) {
+  const image = entry.image;
+  return `<article class="personal-note recipe-card" id="${escapeText(entry.id)}" aria-labelledby="${escapeText(entry.id)}-title">
+    <div class="recipe-intro"><div class="recipe-copy"><div class="eyebrow">${escapeText(entry.category)}</div><h2 id="${escapeText(entry.id)}-title">${escapeText(entry.title)}</h2>${(entry.body || []).map(text => `<p>${escapeText(text)}</p>`).join('')}<dl class="recipe-facts">${(entry.details || []).map(detail => `<div><dt>${escapeText(detail.label)}</dt><dd>${escapeText(detail.value)}</dd></div>`).join('')}</dl></div>${image ? `<figure class="recipe-cover"><img src="${escapeText(image.src)}" alt="${escapeText(image.alt)}" width="${image.width}" height="${image.height}" fetchpriority="high" decoding="async"><figcaption>From my kitchen, to my snack bowl.</figcaption></figure>` : ''}</div>
+    <div class="recipe-method"><section class="recipe-ingredients" aria-labelledby="${escapeText(entry.id)}-ingredients"><h3 id="${escapeText(entry.id)}-ingredients">What you’ll need</h3><ul>${entry.ingredients.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul></section><section class="recipe-steps" aria-labelledby="${escapeText(entry.id)}-steps"><h3 id="${escapeText(entry.id)}-steps">How I make it</h3><ol>${entry.steps.map(step => `<li><h4>${escapeText(step.title)}</h4><p>${escapeText(step.text)}</p></li>`).join('')}</ol>${entry.note ? `<aside class="recipe-note"><strong>A little air-fryer note</strong><p>${escapeText(entry.note)}</p></aside>` : ''}</section></div>
+    ${(entry.photos || []).length ? `<section class="recipe-photos" aria-label="${escapeText(entry.title)} in the making">${entry.photos.map(photo => `<figure><a href="${escapeText(photo.src)}" aria-label="View photo: ${escapeText(photo.alt)}"><img src="${escapeText(photo.src)}" alt="${escapeText(photo.alt)}" width="${photo.width}" height="${photo.height}" loading="lazy" decoding="async"></a><figcaption>${escapeText(photo.caption)}</figcaption></figure>`).join('')}</section>` : ''}
+  </article>`;
+}
+
 function wellbeingPage(key) {
   const section = wellbeingSections[key];
   const entries = wellbeingContent[key];
   const content = entries.length
-    ? `<div class="personal-notes">${entries.map(entry => `<article class="personal-note"><div class="eyebrow">${escapeText(entry.category || section.kicker)}</div><h2>${escapeText(entry.title)}</h2>${(entry.body || []).map(paragraph => `<p>${escapeText(paragraph)}</p>`).join('')}</article>`).join('')}</div>`
+    ? `<div class="personal-notes">${entries.map(entry => key === 'recipes' && entry.ingredients && entry.steps ? recipeCard(entry) : `<article class="personal-note"><div class="eyebrow">${escapeText(entry.category || section.kicker)}</div><h2>${escapeText(entry.title)}</h2>${(entry.body || []).map(paragraph => `<p>${escapeText(paragraph)}</p>`).join('')}</article>`).join('')}</div>`
     : `<section class="quiet-empty"><span class="empty-mark" aria-hidden="true">✳</span><div class="eyebrow">Coming soon</div><h2>Nothing published here yet.</h2><p>${section.empty}</p></section>`;
   return `${heading(section.kicker,section.title,section.summary,true)}${wellTabs()}${content}`;
 }

@@ -23,7 +23,7 @@ Visit http://localhost:3000. Set `PORT` to change the port.
 - `/wellbeing/workouts` — Exercises Swati has learned and does, organized by muscle group
 - `/wellbeing/recipes` — Vegetarian food Swati makes and eats, emphasizing protein and fibre
 
-There is no meal-plan page, sample diet, invented exercise routine, or placeholder recipe. The two personal-content collections are empty until Swati publishes her own notes.
+There is no meal-plan page, sample diet, invented exercise routine, or placeholder recipe. The recipe collection starts with Swati’s air-fried Chana Chor Garam and her own process photos. The exercise collection remains empty.
 
 ## Interaction
 
@@ -61,6 +61,8 @@ Entry shape:
 ```
 
 Add entries inside `workouts` or `recipes`. The corresponding page replaces its empty state with the published entries. The directory and terminal update their counts automatically. Text is escaped before rendering.
+
+Recipes can additionally include a unique `id`, an `image` object (`src`, `alt`, `width`, `height`), `details` (`label`/`value` pairs), an `ingredients` array of strings, `steps` (`title`/`text` pairs), an optional `note`, and `photos` (`src`, `alt`, `caption`, `width`, `height`). Entries with ingredients and steps render as full recipe layouts; paragraph-only entries still work. Recipe titles are included in site search. Local, web-sized JPEGs for the first recipe are in `assets/recipes/chana-chor-garam/`, converted from Swati’s supplied HEIC originals.
 
 ### Books
 
