@@ -34,9 +34,9 @@ const wellbeingContent = {
         { title: 'Air fry', text: 'Spread the flattened chana on your air-fryer tray, lightly spray with oil, and sprinkle with a little salt. Air fry at 180°C for 6–7 minutes, checking towards the end for crispness.' },
         { title: 'Season, shake & enjoy', text: 'Transfer to a container, add lemon juice, salt, and chilli powder to taste, then shake it all well. Enjoy!' }
       ],
-      note: 'The flattened chana are so light that some might try to fly around when the air fryer starts, haha! Follow your air fryer’s guidance for small, lightweight foods and stop it if pieces lift towards the heating element.',
+      note: 'The flattened chana are so light that some might try to fly around when the air fryer starts, haha!',
       photos: [
-        { src: '/assets/recipes/chana-chor-garam/smashing.jpg', alt: 'Whole and flattened chana on a round board during smashing', caption: 'Press the chana flat.', width: 675, height: 900 },
+        { src: '/assets/recipes/chana-chor-garam/smashing.jpg', alt: 'Whole and flattened chana on a round board during smashing', caption: 'Press the chana flat.', width: 675, height: 765 },
         { src: '/assets/recipes/chana-chor-garam/tray.jpg', alt: 'Flattened chana spread across an air-fryer tray before cooking', caption: 'Onto the tray, with a light spray of oil.', width: 675, height: 900 },
         { src: '/assets/recipes/chana-chor-garam/air-frying.jpg', alt: 'Chana cooking on a tray inside the air fryer', caption: '180°C for 6–7 minutes.', width: 675, height: 900 }
       ]
