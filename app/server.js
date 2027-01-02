@@ -2,8 +2,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const port = Number(process.env.PORT) || 3000;
-const routes = new Set(['/', '/about', '/engineering', '/notes', '/books', '/wellbeing', '/wellbeing/workouts', '/wellbeing/recipes', '/random/a-love-letter-in-blood']);
+const routes = new Set(['/', '/about', '/engineering', '/notes', '/books', '/wellbeing', '/wellbeing/workouts', '/wellbeing/recipes', '/wellbeing/dead-taste-buds', '/random/a-love-letter-in-blood']);
 fs.readdirSync(path.join(__dirname,'posts'),{withFileTypes:true}).filter(entry => entry.isDirectory()).forEach(entry => routes.add(`/posts/${entry.name}`));
+fs.readdirSync(path.join(__dirname,'wellbeing/recipes'),{withFileTypes:true}).filter(entry => entry.isDirectory()).forEach(entry => routes.add(`/wellbeing/recipes/${entry.name}`));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.webp': 'image/webp', '.json': 'application/json; charset=utf-8', '.wasm': 'application/wasm', '.blood': 'text/plain; charset=utf-8', '.wgsl': 'text/plain; charset=utf-8' };
 http.createServer((req, res) => {
   let pathname;

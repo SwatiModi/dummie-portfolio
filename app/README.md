@@ -22,9 +22,10 @@ Visit http://localhost:3000. Set `PORT` to change the port.
 - `/wellbeing` — A minimal directory for two personal interests
 - `/wellbeing/workouts` — Exercises Swati has learned and does, organized by muscle group
 - `/wellbeing/recipes` — Vegetarian food Swati makes and eats, emphasizing protein and fibre
+- `/wellbeing/dead-taste-buds/` — A personal food story about the tofu-in-everything phase, with three supplied photos; linked from wellbeing tabs, the directory, recipes, and search. Not a recipe or dietary recommendation.
 - `/random/a-love-letter-in-blood/` — Standalone Blood/WebAssembly handwriting experiment, linked from site search; its HTML, host script, compiled module, source download, and MIT-licensed ui.web adapter are kept together in `random/a-love-letter-in-blood/`
 
-There is no meal-plan page, sample diet, invented exercise routine, or placeholder recipe. The recipe collection starts with Swati’s air-fried Chana Chor Garam and her own process photos. The exercise collection remains empty.
+There is no meal-plan page, sample diet, invented exercise routine, or placeholder recipe. The recipe collection contains 13 recipes supplied by Swati, with her own food photos, a photo-card index, and a separate page for each recipe at `/wellbeing/recipes/<id>/`. The exercise collection remains empty.
 
 ## Interaction
 
@@ -63,7 +64,9 @@ Entry shape:
 
 Add entries inside `workouts` or `recipes`. The corresponding page replaces its empty state with the published entries. The directory and terminal update their counts automatically. Text is escaped before rendering.
 
-Recipes can additionally include a unique `id`, an `image` object (`src`, `alt`, `width`, `height`), `details` (`label`/`value` pairs), an `ingredients` array of strings, `steps` (`title`/`text` pairs), an optional `note`, and `photos` (`src`, `alt`, `caption`, `width`, `height`). Entries with ingredients and steps render as full recipe layouts; paragraph-only entries still work. Recipe titles are included in site search. Local, web-sized JPEGs for the first recipe are in `assets/recipes/chana-chor-garam/`, converted from Swati’s supplied HEIC originals.
+Recipes can additionally include a unique `id`, an `image` object (`src`, `alt`, `width`, `height`), `details` (`label`/`value` pairs), an `ingredients` array of strings, `steps` (`title`/`text` pairs), an optional `note` (with optional `noteTitle`), and `photos` (`src`, `alt`, `caption`, `width`, `height`). Entries with ingredients and steps render as full recipe layouts; paragraph-only entries still work. Recipe titles are included in site search, linking directly to their individual pages. After adding or editing recipe content, run `node scripts/build-recipe-pages.cjs` from `app/` to regenerate route documents, page-specific social metadata, Recipe structured data, and no-JavaScript recipe fallbacks. The development server discovers recipe directories automatically. Optional `image.caption` describes dishes pictured with sides; optional `source` (`label`/`href`) attributes an external quantity baseline. Local, web-sized JPEGs are in `assets/recipes/<id>/`, converted from Swati’s supplied HEIC/JPG originals.
+
+Each recipe supports `nutrition` with `calories`, `protein`, `carbs`, `fat`, and `assumptions`. Values are rounded estimates for the **whole batch**, calculated using generic ingredient values and explicitly stated quantities for unspecified oil, spoon sizes, vegetables, and toppings. They are not per-serving or brand-verified claims. Alternative ingredients and sides shown in photos are not silently included. Recipes that lack product labels or fixed quantities use a `nutrition.pending` explanation instead; optional `partial` text can describe a known component without mislabelling it as the dish total. Ramen needs its packet label and mushroom pack weight; Cosmix pancakes need the label plus mix, milk, yogurt, and fruit quantities. Hummus measurements are an agreed approximation adapted from the linked Love & Lemons recipe.
 
 ### Books
 

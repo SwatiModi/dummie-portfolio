@@ -8,12 +8,14 @@ const pages = {
   '/wellbeing': 'Fitness & food',
   '/wellbeing/workouts': 'Exercises',
   '/wellbeing/recipes': 'What I cook',
+  '/wellbeing/dead-taste-buds': 'Dead Taste Buds',
   '/notes': 'Notes',
   '/books': 'Books'
 };
 const postEntry = postsContent.find(post => post.path === path);
+const recipeEntry = wellbeingContent.recipes.find(recipe => path === `/wellbeing/recipes/${recipe.id}`);
 const importedPostContent = document.querySelector('[data-post-content]')?.innerHTML || '';
-const page = pages[path] || (postEntry ? 'Writing' : undefined);
+const page = pages[path] || (recipeEntry ? recipeEntry.title : postEntry ? 'Writing' : undefined);
 document.title = `${postEntry ? postEntry.title : page || 'Page not found'} — Swati Modi`;
 const active = name => path === name || name === '/wellbeing' && path.startsWith('/wellbeing/') || name === '/notes' && path.startsWith('/posts/');
 const navLink = (href, text) => `<a href="${href}" ${active(href) ? 'class="active" aria-current="page"' : ''}>${text}</a>`;
@@ -31,28 +33,13 @@ function featuredTalk() {
 }
 
 const helixWork = [
-  ['01', 'Search infrastructure', 'Optimized and stabilized a unified search platform indexing cloud drives, emails, and bookmarks. Redesigned distributed services, caching, indexing, and retrieval to reduce infrastructure costs and improve query response times.'],
-  ['02', 'Real-time communication', 'Built backend services for VOIP and messaging: call signaling, session management, and low-latency delivery, with a focus on fault tolerance and seamless mobile connectivity.'],
-  ['03', 'On-device computer vision', 'Engineered background segmentation and fitness pose correction with MediaPipe, running at 30 FPS on mid-range mobile devices, offline and without a server dependency.'],
-  ['04', 'Production latency', 'Diagnosed and resolved latency spikes in MediaPipe’s iOS hand-tracking pipeline, improving responsiveness and stability for production gesture-based applications.']
+  ['01', 'Unified workplace search', 'Built and scaled the backend for a workplace search product that indexed cloud drives, email, and bookmarks. Redesigned its distributed services, caching, indexing, and retrieval to lower infrastructure costs and improve query times.', ['Cloud sources', 'Index & cache', 'Unified search']],
+  ['02', 'Real-time communication', 'Built fault-tolerant backend services for VOIP and messaging, covering call signaling, session management, and low-latency delivery to mobile clients.', ['Call signaling', 'Sessions', 'Voice & chat']],
+  ['03', 'On-device computer vision', 'Built real-time background segmentation, fitness pose correction, and hand-tracking systems with MediaPipe. Ran models offline at 30 FPS on mid-range devices and eliminated iOS latency spikes that hurt gesture responsiveness.', ['Camera frames', 'MediaPipe', 'Real-time output']]
 ];
 
-const helixFlows = [
-  ['Drives · Email', 'Index & cache', 'Search'],
-  ['Call signaling', 'Sessions', 'VOIP · Chat'],
-  ['Camera', 'MediaPipe', 'On-device ML'],
-  ['iOS pipeline', 'Diagnose', 'Lower latency']
-];
-const helixStageNotes = [
-  ['Cloud drives, emails, and bookmarks were the content sources for the unified search platform.', 'I redesigned indexing and caching to reduce infrastructure costs and improve query response times.', 'I optimized and stabilized retrieval across the unified search platform.'],
-  ['The backend handled call signaling for VOIP and messaging.', 'Session management focused on fault tolerance and seamless mobile connectivity.', 'The delivery layer supported low-latency voice calls and chat.'],
-  ['Camera frames feed the segmentation and pose-tracking pipeline.', 'MediaPipe powers the background segmentation and fitness pose correction.', 'The models ran offline on mid-range mobile devices at 30 FPS, without a server dependency.'],
-  ['The work focused on MediaPipe’s iOS hand-tracking pipeline.', 'I diagnosed latency spikes affecting production gesture-based applications.', 'Resolving those spikes improved responsiveness and stability.']
-];
-
-function helixPanel(index) {
-  const [,title,description] = helixWork[index];
-  return `<div class="explorer-project-head"><div><span class="tiny-label">Selected work / 0${index + 1}</span><h3>${title}</h3></div><button type="button" class="trace-flow" data-trace-flow><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m5 3 7 5-7 5Z" fill="currentColor"/></svg><span data-trace-label>Trace flow</span></button></div><p class="flow-instruction">Simplified project flow · Select a stage to explore</p><div class="interactive-flow" role="group" aria-label="${title} stages">${helixFlows[index].map((step,stage) => `${stage ? '<span class="interactive-flow-arrow" aria-hidden="true">→</span>' : ''}<button type="button" data-helix-stage="${stage}" aria-pressed="${stage === 0}" aria-controls="helix-stage-note"><span class="flow-stage-number">0${stage + 1}</span><span>${step}</span></button>`).join('')}</div><div class="helix-stage-note" id="helix-stage-note" aria-live="polite" aria-atomic="true"><span class="tiny-label">Stage 01 / ${helixFlows[index][0]}</span><p>${helixStageNotes[index][0]}</p></div><div class="explorer-work-note"><span class="tiny-label">My work</span><p>${description}</p></div>`;
+function helixCard([number,title,description,flow]) {
+  return `<article class="helix-card"><div class="helix-card-heading"><span class="helix-card-number">${number}</span><h3>${title}</h3></div><p>${description}</p><div class="helix-card-system"><span class="tiny-label">System flow</span><div class="helix-card-flow" aria-label="${flow.join(' to ')}">${flow.map((step,index) => `${index ? '<span aria-hidden="true">→</span>' : ''}<strong>${step}</strong>`).join('')}</div></div></article>`;
 }
 
 const interests = [
@@ -70,7 +57,7 @@ function interestMap() {
 }
 
 function helixSection() {
-  return `<section class="helix-feature" id="helix" aria-labelledby="helix-title"><div class="helix-top"><div><div class="eyebrow">Founder / Engineering consultancy</div><h2 id="helix-title">Helix<br><span>Software Services.</span></h2></div><div class="helix-intro"><p>I founded Helix and lead a small engineering team working with startups and growth-stage companies. Over the past couple of years, our projects have ranged from distributed search and real-time communication to on-device computer vision.</p><a class="button link" href="mailto:hello@swatimodi.com?subject=Engineering%20with%20Helix">Work with Helix ${arrow}</a></div></div><div class="helix-explorer" data-helix-explorer><div class="helix-project-tabs" role="tablist" aria-label="Explore Helix projects" aria-orientation="vertical">${helixWork.map(([number,title],index) => `<button type="button" role="tab" id="helix-tab-${index}" data-helix-project="${index}" aria-selected="${index === 0}" aria-controls="helix-project-panel" tabindex="${index === 0 ? 0 : -1}"><span class="helix-index">${number}</span><span>${title}</span><span class="project-tab-arrow" aria-hidden="true">→</span></button>`).join('')}</div><div class="helix-project-panel" id="helix-project-panel" role="tabpanel" aria-labelledby="helix-tab-0" tabindex="0">${helixPanel(0)}</div></div><div class="helix-bottom"><span>Selected projects · Click a project, then explore its stages</span></div></section>`;
+  return `<section class="helix-feature" id="helix" aria-labelledby="helix-title"><div class="helix-top"><div><div class="eyebrow">Founder / Engineering consultancy</div><h2 id="helix-title">Helix<br><span>Software Services.</span></h2></div><div class="helix-intro"><p>I founded Helix and lead a small engineering team working with startups and growth-stage companies. We build and improve systems where speed, scale, and real-world performance matter.</p><a class="button link" href="mailto:hello@swatimodi.com?subject=Engineering%20with%20Helix">Work with Helix ${arrow}</a></div></div><div class="helix-selected"><div class="helix-selected-heading"><div><div class="eyebrow">Selected work</div><h3>What we’ve built.</h3></div><p>Three examples of the engineering problems we’ve worked on, what we changed, and how each system fits together.</p></div><div class="helix-card-grid">${helixWork.map(helixCard).join('')}</div></div><div class="helix-bottom"><span>Backend infrastructure · Real-time systems · On-device machine learning</span></div></section>`;
 }
 
 function home() {
@@ -93,7 +80,7 @@ function about() {
   <div class="about-layout"><aside class="about-side"><img src="/assets/swati.jpeg" alt="Swati Modi smiling at a café"><div class="about-facts"><span>Bangalore, India</span><a class="inline-link" href="mailto:hello@swatimodi.com">hello@swatimodi.com</a></div></aside><div class="prose">
   <section><h2>Hi, I’m Swati</h2><p>I’m a software engineer who is passionate about products and a maker at heart. I like figuring things out, and side projects are my love language — there is usually something half-working on my laptop that I’m weirdly excited about.</p><p>I strongly believe in end-to-end ownership and having a holistic product vision, rather than simply ticking feature boxes.</p></section>
   <section><h2>Work</h2><p>I’m currently at <a class="inline-link" href="https://www.cyberhaven.com" ${external}>Cyberhaven</a>, building backend and MLOps systems for AI-powered data security. I work mostly in Go and Rust, focusing on reliable model pipelines, lower infrastructure costs, and efficient GPU utilization.</p><p>Before that, I worked across observability at <strong>Last9</strong>, logistics systems at <strong>Delhivery</strong>, and real-time virtual try-on at <strong>Fynd</strong>. The common thread has been building systems that perform reliably in the real world.</p><p>I founded <strong>Helix Software Services</strong>, where I lead a focused engineering team partnering with startups and growth-stage companies. We work on backend systems, distributed infrastructure, real-time communication, and practical on-device machine learning.</p><p>I care about clean infrastructure, fast code, and getting things to run where they actually need to run — whether that means shaving latency, squeezing models onto devices, or making backend systems cheaper and more reliable.</p><a class="text-link link" href="/engineering">Work, projects & experience ${arrow}</a></section>
-  <section><h2>Things I find interesting</h2><ul class="about-list"><li>Distributed systems</li><li>On-device machine learning</li><li>WebAssembly and augmented reality</li></ul><p>Side projects help me explore these ideas beyond the constraints of day-to-day work.</p></section>
+  <section><h2>Things I find interesting</h2><ul class="about-list"><li>Distributed systems</li><li>On-device machine learning</li><li>WebAssembly and augmented reality</li></ul></section>
   <section><h2>Outside work</h2><p>I like reading <a class="inline-link" href="/books">fiction and nonfiction</a>, writing about tech, running, biking, lifting things, cooking healthy vegetarian food, and pretending to meditate.</p><p>I’m collecting my own exercise and food notes here as I go.</p><a class="text-link link" href="/wellbeing">Fitness & food ${arrow}</a></section>
   </div></div>`;
 }
@@ -120,34 +107,60 @@ const wellbeingSections = {
 };
 
 function wellTabs() {
-  return `<nav class="well-tabs" aria-label="Wellbeing pages">${[['/wellbeing','Overview'], ...Object.entries(wellbeingSections).map(([key,section]) => [`/wellbeing/${key}`,section.label])].map(([href,name]) => `<a href="${href}" ${path === href ? 'class="active" aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
+  return `<nav class="well-tabs" aria-label="Wellbeing pages">${[['/wellbeing','Overview'], ...Object.entries(wellbeingSections).map(([key,section]) => [`/wellbeing/${key}`,section.label]), ['/wellbeing/dead-taste-buds','Dead Taste Buds']].map(([href,name]) => `<a href="${href}" ${path === href || href === '/wellbeing/recipes' && recipeEntry ? 'class="active" aria-current="page"' : ''}>${name}</a>`).join('')}</nav>`;
 }
 
 function wellbeing() {
   return `${heading('Outside work','Fitness & food.','My exercises and vegetarian meals. Personal notes, not prescriptions.')}${wellTabs()}
-  <div class="wellbeing-directory">${Object.entries(wellbeingSections).map(([key,section],i) => `<a class="wellbeing-row link" href="/wellbeing/${key}"><span class="tiny-label">0${i + 1}</span><div><h2>${section.label}</h2><p>${section.summary}</p></div><span class="publication-state">${wellbeingContent[key].length ? `${wellbeingContent[key].length} published` : 'Coming soon'}</span>${arrow}</a>`).join('')}</div>`;
+  <div class="wellbeing-directory">${Object.entries(wellbeingSections).map(([key,section],i) => `<a class="wellbeing-row link" href="/wellbeing/${key}"><span class="tiny-label">0${i + 1}</span><div><h2>${section.label}</h2><p>${section.summary}</p></div><span class="publication-state">${wellbeingContent[key].length ? `${wellbeingContent[key].length} published` : 'Coming soon'}</span>${arrow}</a>`).join('')}<a class="wellbeing-row link" href="/wellbeing/dead-taste-buds/"><span class="tiny-label">03</span><div><h2>Dead Taste Buds</h2><p>The phase where I tried to squeeze tofu into everything. Even instead of rice and idlis.</p></div><span class="publication-state">A food story</span>${arrow}</a></div>`;
+}
+
+function deadTasteBuds() {
+  const photos = [
+    ['curry-tofu', 'Homemade curry with crumbled tofu, chopped onion and crunchy toppings', 'Homemade curry. Crumbled tofu instead of rice.'],
+    ['chana-tofu', 'A plate of chana and crumbled tofu with chopped onion and crunchy toppings', 'Yes, more tofu.'],
+    ['another-curry', 'Crumbled tofu in a yellow homemade curry, with a small bowl of crunchy toppings alongside', 'Another curry, same idea.']
+  ];
+  return `${heading('From the archives / A food story','Dead Taste Buds.','The “can I add tofu to this?” era.',true)}${wellTabs()}<article class="food-story" aria-label="Dead Taste Buds: a personal food story"><div class="food-story-copy"><p>Basically, at some point when I was on a crazy cut, I used to eat Indian homemade curries with crumbled tofu instead of rice :)</p><p>I had tried cauliflower rice, and I did not like it. I also ate boiled tofu with coconut chutney instead of idli and coconut chutney.</p><p>There’s no problem with eating rice and idlis. I just wanted to squeeze in tofu wherever I could when I visited home during my cut.</p><p class="food-story-punchline">Don’t worry, I’m healed now :)</p></div><div class="food-story-gallery">${photos.map(([name,alt,caption],index) => `<figure><a href="/assets/dead-taste-buds/${name}.jpg" aria-label="View photo: ${escapeText(alt)}"><img src="/assets/dead-taste-buds/${name}.jpg" alt="${escapeText(alt)}" width="825" height="1100" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></a><figcaption>${escapeText(caption)}</figcaption></figure>`).join('')}</div><p class="food-story-footnote">A personal food story, not a recommendation to swap out rice or idlis.</p><a class="text-link link" href="/wellbeing/recipes/">← Back to my recipes</a></article>`;
 }
 
 function escapeText(value) {
   return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 }
 
-function recipeCard(entry) {
+function recipeNutrition(nutrition) {
+  if (!nutrition) return '';
+  if (nutrition.pending) return `<section class="recipe-nutrition" aria-label="Nutrition information"><h3>Whole-dish macros</h3><p>${escapeText(nutrition.pending)}</p>${nutrition.partial ? `<p>${escapeText(nutrition.partial)}</p>` : ''}</section>`;
+  return `<section class="recipe-nutrition" aria-label="Estimated nutrition for the whole dish"><h3>Estimated macros <span>whole batch</span></h3><dl class="macro-grid">${[['Calories',nutrition.calories,'kcal'],['Protein',nutrition.protein,'g'],['Carbs',nutrition.carbs,'g'],['Fat',nutrition.fat,'g']].map(([label,value,unit]) => `<div><dt>${label}</dt><dd>≈${value} <span>${unit}</span></dd></div>`).join('')}</dl><details><summary>What’s included in this estimate?</summary><p>${escapeText(nutrition.assumptions)}</p><p>Calculated from generic ingredient nutrition values, not your exact product labels. These are estimates for the entire recipe, not a measured serving or a lab-tested dish. Divide by the portions you actually serve.</p></details></section>`;
+}
+
+function recipeCard(entry, index = 0, detail = false) {
   const image = entry.image;
   return `<article class="personal-note recipe-card" id="${escapeText(entry.id)}" aria-labelledby="${escapeText(entry.id)}-title">
-    <div class="recipe-intro"><div class="recipe-copy"><div class="eyebrow">${escapeText(entry.category)}</div><h2 id="${escapeText(entry.id)}-title">${escapeText(entry.title)}</h2>${(entry.body || []).map(text => `<p>${escapeText(text)}</p>`).join('')}<dl class="recipe-facts">${(entry.details || []).map(detail => `<div><dt>${escapeText(detail.label)}</dt><dd>${escapeText(detail.value)}</dd></div>`).join('')}</dl></div>${image ? `<figure class="recipe-cover"><img src="${escapeText(image.src)}" alt="${escapeText(image.alt)}" width="${image.width}" height="${image.height}" fetchpriority="high" decoding="async"><figcaption>From my kitchen, to my snack bowl.</figcaption></figure>` : ''}</div>
-    <div class="recipe-method"><section class="recipe-ingredients" aria-labelledby="${escapeText(entry.id)}-ingredients"><h3 id="${escapeText(entry.id)}-ingredients">What you’ll need</h3><ul>${entry.ingredients.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul></section><section class="recipe-steps" aria-labelledby="${escapeText(entry.id)}-steps"><h3 id="${escapeText(entry.id)}-steps">How I make it</h3><ol>${entry.steps.map(step => `<li><h4>${escapeText(step.title)}</h4><p>${escapeText(step.text)}</p></li>`).join('')}</ol>${entry.note ? `<aside class="recipe-note"><strong>A little air-fryer note</strong><p>${escapeText(entry.note)}</p></aside>` : ''}</section></div>
-    ${(entry.photos || []).length ? `<section class="recipe-photos" aria-label="${escapeText(entry.title)} in the making">${entry.photos.map(photo => `<figure><a href="${escapeText(photo.src)}" aria-label="View photo: ${escapeText(photo.alt)}"><img src="${escapeText(photo.src)}" alt="${escapeText(photo.alt)}" width="${photo.width}" height="${photo.height}" loading="lazy" decoding="async"></a><figcaption>${escapeText(photo.caption)}</figcaption></figure>`).join('')}</section>` : ''}
+    <div class="recipe-intro"><div class="recipe-copy"><div class="eyebrow">${escapeText(entry.category)}</div><${detail ? 'h1' : 'h2'} id="${escapeText(entry.id)}-title">${escapeText(entry.title)}</${detail ? 'h1' : 'h2'}>${(entry.body || []).map(text => `<p>${escapeText(text)}</p>`).join('')}<dl class="recipe-facts">${(entry.details || []).map(detail => `<div><dt>${escapeText(detail.label)}</dt><dd>${escapeText(detail.value)}</dd></div>`).join('')}</dl></div>${image ? `<figure class="recipe-cover"><img src="${escapeText(image.src)}" alt="${escapeText(image.alt)}" width="${image.width}" height="${image.height}" ${index === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"><figcaption>${escapeText(image.caption || 'From my kitchen.')}</figcaption></figure>` : ''}</div>
+    <div class="recipe-method"><section class="recipe-ingredients" aria-labelledby="${escapeText(entry.id)}-ingredients"><h3 id="${escapeText(entry.id)}-ingredients">What you’ll need</h3><ul>${entry.ingredients.map(item => `<li>${escapeText(item)}</li>`).join('')}</ul></section><section class="recipe-steps" aria-labelledby="${escapeText(entry.id)}-steps"><h3 id="${escapeText(entry.id)}-steps">How I make it</h3><ol>${entry.steps.map(step => `<li><h4>${escapeText(step.title)}</h4><p>${escapeText(step.text)}</p></li>`).join('')}</ol>${entry.note ? `<aside class="recipe-note"><strong>${escapeText(entry.noteTitle || (entry.id === 'chana-chor-garam' ? 'A little air-fryer note' : 'My notes'))}</strong><p>${escapeText(entry.note)}</p></aside>` : ''}</section></div>
+    ${(entry.photos || []).length ? `<section class="recipe-photos" aria-label="${escapeText(entry.title)} in the making">${entry.photos.map(photo => `<figure><a href="${escapeText(photo.src)}" aria-label="View photo: ${escapeText(photo.alt)}"><img src="${escapeText(photo.src)}" alt="${escapeText(photo.alt)}" width="${photo.width}" height="${photo.height}"${photo.fit === 'contain' ? ' class="recipe-photo-contain"' : ''} loading="lazy" decoding="async"></a><figcaption>${escapeText(photo.caption)}</figcaption></figure>`).join('')}</section>` : ''}
+    ${recipeNutrition(entry.nutrition)}
+    ${entry.source ? `<p class="recipe-source"><a class="inline-link" href="${escapeText(entry.source.href)}" ${external}>${escapeText(entry.source.label)} ↗</a></p>` : ''}
+    <a class="text-link recipe-back" href="/wellbeing/recipes/#recipe-index">← All recipes</a>
   </article>`;
+}
+
+function recipeListing(entries) {
+  return `<section class="recipe-collection" id="recipe-index" aria-labelledby="recipe-index-title"><div class="section-head"><h2 id="recipe-index-title">What’s cooking</h2><span class="tiny-label">${entries.length} recipes</span></div><p class="recipe-collection-intro">Mostly no-added-oil or little-oil recipes. Pick a dish for ingredients, steps, photos, and estimated whole-dish macros.</p><div class="recipe-preview-grid">${entries.map((entry,index) => `<article class="recipe-preview"><a href="/wellbeing/recipes/${escapeText(entry.id)}/">${entry.image ? `<img src="${escapeText(entry.image.src)}" alt="${escapeText(entry.image.alt)}" width="${entry.image.width}" height="${entry.image.height}" ${index < 3 ? '' : 'loading="lazy"'} decoding="async">` : ''}<div class="recipe-preview-copy"><div class="eyebrow">${escapeText(entry.category)}</div><h3>${escapeText(entry.title)}</h3><p>${escapeText(entry.body?.[0] || '')}</p><span class="text-link">View recipe →</span></div></a></article>`).join('')}</div></section>`;
+}
+
+function recipePage() {
+  return `<div class="recipe-page-heading"><div class="breadcrumb"><a href="/">Home</a><span>/</span><a href="/wellbeing">Fitness & food</a><span>/</span><a href="/wellbeing/recipes/">Recipes</a></div></div>${wellTabs()}${recipeCard(recipeEntry,0,true)}`;
 }
 
 function wellbeingPage(key) {
   const section = wellbeingSections[key];
   const entries = wellbeingContent[key];
   const content = entries.length
-    ? `<div class="personal-notes">${entries.map(entry => key === 'recipes' && entry.ingredients && entry.steps ? recipeCard(entry) : `<article class="personal-note"><div class="eyebrow">${escapeText(entry.category || section.kicker)}</div><h2>${escapeText(entry.title)}</h2>${(entry.body || []).map(paragraph => `<p>${escapeText(paragraph)}</p>`).join('')}</article>`).join('')}</div>`
+    ? key === 'recipes' ? recipeListing(entries) : `<div class="personal-notes">${entries.map(entry => `<article class="personal-note"><div class="eyebrow">${escapeText(entry.category || section.kicker)}</div><h2>${escapeText(entry.title)}</h2>${(entry.body || []).map(paragraph => `<p>${escapeText(paragraph)}</p>`).join('')}</article>`).join('')}</div>`
     : `<section class="quiet-empty"><span class="empty-mark" aria-hidden="true">✳</span><div class="eyebrow">Coming soon</div><h2>Nothing published here yet.</h2><p>${section.empty}</p></section>`;
-  return `${heading(section.kicker,section.title,section.summary,true)}${wellTabs()}${content}`;
+  return `${heading(section.kicker,section.title,section.summary,true)}${wellTabs()}${key === 'recipes' ? '<aside class="food-story-teaser"><span class="eyebrow">A little kitchen lore</span><a class="text-link link" href="/wellbeing/dead-taste-buds/">Dead Taste Buds: the “tofu instead of rice” era ↗</a></aside>' : ''}${content}`;
 }
 
 const articles = postsContent.map(post => [post.date,post.title,post.tags.slice(0,2).join(' · '),post.slug]);
@@ -181,11 +194,12 @@ const renderers = {
   '/wellbeing': wellbeing,
   '/wellbeing/workouts': () => wellbeingPage('workouts'),
   '/wellbeing/recipes': () => wellbeingPage('recipes'),
+  '/wellbeing/dead-taste-buds': deadTasteBuds,
   '/notes': notes,
   '/books': books
 };
 
-document.getElementById('app').innerHTML = `<div class="wrap">${header}<main class="page-enter" id="main">${renderers[path] ? renderers[path]() : postEntry ? postPage() : '<div class="page-heading"><h1>Page not found.</h1><p>That page doesn’t exist.</p><a class="button" href="/">Back home ↗</a></div>'}</main>${footer}</div>`;
+document.getElementById('app').innerHTML = `<div class="wrap">${header}<main class="page-enter" id="main">${renderers[path] ? renderers[path]() : recipeEntry ? recipePage() : postEntry ? postPage() : '<div class="page-heading"><h1>Page not found.</h1><p>That page doesn’t exist.</p><a class="button" href="/">Back home ↗</a></div>'}</main>${footer}</div>`;
 
 const menu = document.querySelector('.menu');
 const nav = document.querySelector('.nav');

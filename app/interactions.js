@@ -8,13 +8,14 @@ const destinations = [
   {title: 'Writing', detail: 'Technical posts', href: '/notes#writing', keywords: 'notes blog articles'},
   {title: 'Books', detail: 'Read & want to read', href: '/books', keywords: 'reading bookshelf fiction nonfiction'},
   {title: 'Exercises I do', detail: 'Personal notes · Coming soon', href: '/wellbeing/workouts', keywords: 'fitness workouts muscle training'},
+  {title: 'Dead Taste Buds', detail: 'A personal food story · The tofu era', href: '/wellbeing/dead-taste-buds/', keywords: 'food tofu rice idli coconut chutney cauliflower curry home'},
   {title: 'What I cook & eat', detail: 'Vegetarian · Protein & fibre', href: '/wellbeing/recipes', keywords: 'food recipes fiber meals'},
   {title: 'A love letter, in Blood', detail: 'Random · A WebAssembly experiment', href: '/random/a-love-letter-in-blood/', keywords: 'random love letter blood wasm handwriting experiment'},
   {title: 'Email Swati', detail: 'hello@swatimodi.com', href: 'mailto:hello@swatimodi.com', keywords: 'contact work enquiries'}
 ];
 const searchEntries = [
   ...destinations,
-  ...wellbeingContent.recipes.map(recipe => ({title: recipe.title, detail: `Recipe · ${recipe.category || 'From my kitchen'}`, href: `/wellbeing/recipes${recipe.id ? `#${recipe.id}` : ''}`, keywords: `food snack ${recipe.ingredients?.join(' ') || ''}`})),
+  ...wellbeingContent.recipes.map(recipe => ({title: recipe.title, detail: `Recipe · ${recipe.category || 'From my kitchen'}`, href: recipe.id ? `/wellbeing/recipes/${recipe.id}/` : '/wellbeing/recipes/', keywords: `food snack ${recipe.ingredients?.join(' ') || ''}`})),
   ...repos.map(([slug,title,tag,,year,fork]) => ({title, detail: `${year} · ${fork ? 'Fork' : 'Repository'} · ${tag}`, href: `https://github.com/SwatiModi/${slug}`, keywords: `${tag} ${year}`})),
   ...Object.entries(booksContent).flatMap(([shelf,entries]) => entries.map(book => ({title: book.title, detail: `Book · ${book.author || ''} · ${shelf === 'read' ? 'Read' : 'Want to read'}`, href: `/books#${shelf === 'read' ? 'read' : 'want-to-read'}`, keywords: 'reading bookshelf'}))),
   ...postsContent.map(post => ({title: post.title, detail: `${post.externalUrl ? 'External article' : 'Article'} · ${post.tags.slice(0,2).join(' · ')}`, href: postHref(post.slug), keywords: `${post.tags.join(' ')} ${post.description}`}))
@@ -207,75 +208,6 @@ document.querySelectorAll('[data-project-filter]').forEach(button => button.addE
   });
   document.getElementById('project-status').textContent = `${count} project${count === 1 ? '' : 's'}`;
 }));
-const helixExplorer = document.querySelector('[data-helix-explorer]');
-if (helixExplorer) {
-  const tabs = [...helixExplorer.querySelectorAll('[data-helix-project]')];
-  const panel = helixExplorer.querySelector('#helix-project-panel');
-  const helixMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  const compactTabs = matchMedia('(max-width: 700px)');
-  let projectIndex = 0;
-  let traceTimers = [];
-  function stopTrace() {
-    traceTimers.forEach(clearTimeout);
-    traceTimers = [];
-    panel.classList.remove('is-tracing');
-    const button = panel.querySelector('[data-trace-flow]');
-    button.disabled = false;
-    button.querySelector('[data-trace-label]').textContent = 'Trace flow';
-  }
-  function selectStage(stage) {
-    panel.querySelectorAll('[data-helix-stage]').forEach(button => button.setAttribute('aria-pressed',String(Number(button.dataset.helixStage) === stage)));
-    panel.querySelectorAll('.interactive-flow-arrow').forEach((arrow,index) => arrow.classList.toggle('is-passed',index < stage));
-    panel.querySelector('#helix-stage-note').innerHTML = `<span class="tiny-label">Stage 0${stage + 1} / ${escapeText(helixFlows[projectIndex][stage])}</span><p>${escapeText(helixStageNotes[projectIndex][stage])}</p>`;
-  }
-  function selectProject(index) {
-    stopTrace();
-    projectIndex = index;
-    tabs.forEach((tab,tabIndex) => {
-      tab.setAttribute('aria-selected',String(tabIndex === index));
-      tab.tabIndex = tabIndex === index ? 0 : -1;
-    });
-    panel.setAttribute('aria-labelledby',`helix-tab-${index}`);
-    panel.innerHTML = helixPanel(index);
-  }
-  tabs.forEach((tab,index) => {
-    tab.addEventListener('click',() => selectProject(index));
-    tab.addEventListener('keydown',event => {
-      if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-      event.preventDefault();
-      const direction = ['ArrowRight','ArrowDown'].includes(event.key) ? 1 : -1;
-      const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + direction + tabs.length) % tabs.length;
-      selectProject(next);
-      tabs[next].focus();
-    });
-  });
-  panel.addEventListener('click',event => {
-    const stage = event.target.closest('[data-helix-stage]');
-    if (stage) {
-      stopTrace();
-      selectStage(Number(stage.dataset.helixStage));
-      return;
-    }
-    const trace = event.target.closest('[data-trace-flow]');
-    if (!trace) return;
-    stopTrace();
-    if (helixMotion.matches) {
-      selectStage(2);
-      return;
-    }
-    panel.classList.add('is-tracing');
-    trace.disabled = true;
-    trace.querySelector('[data-trace-label]').textContent = 'Tracing…';
-    selectStage(0);
-    traceTimers = [setTimeout(() => selectStage(1),850),setTimeout(() => selectStage(2),1700),setTimeout(stopTrace,2550)];
-  });
-  helixMotion.addEventListener('change',() => { if (helixMotion.matches) stopTrace(); });
-  document.addEventListener('visibilitychange',() => { if (document.hidden) stopTrace(); });
-  const updateOrientation = () => helixExplorer.querySelector('[role=tablist]').setAttribute('aria-orientation',compactTabs.matches ? 'horizontal' : 'vertical');
-  compactTabs.addEventListener('change',updateOrientation);
-  updateOrientation();
-}
-
 const previewMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const previewRows = [...document.querySelectorAll('[data-article-row]')];
 let activePreview = null;
