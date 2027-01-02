@@ -9,6 +9,7 @@ const destinations = [
   {title: 'Books', detail: 'Read & want to read', href: '/books', keywords: 'reading bookshelf fiction nonfiction'},
   {title: 'Exercises I do', detail: 'Personal notes · Coming soon', href: '/wellbeing/workouts', keywords: 'fitness workouts muscle training'},
   {title: 'What I cook & eat', detail: 'Vegetarian · Protein & fibre', href: '/wellbeing/recipes', keywords: 'food recipes fiber meals'},
+  {title: 'A love letter, in Blood', detail: 'Random · A WebAssembly experiment', href: '/random/a-love-letter-in-blood/', keywords: 'random love letter blood wasm handwriting experiment'},
   {title: 'Email Swati', detail: 'hello@swatimodi.com', href: 'mailto:hello@swatimodi.com', keywords: 'contact work enquiries'}
 ];
 const searchEntries = [

@@ -22,6 +22,7 @@ Visit http://localhost:3000. Set `PORT` to change the port.
 - `/wellbeing` — A minimal directory for two personal interests
 - `/wellbeing/workouts` — Exercises Swati has learned and does, organized by muscle group
 - `/wellbeing/recipes` — Vegetarian food Swati makes and eats, emphasizing protein and fibre
+- `/random/a-love-letter-in-blood/` — Standalone Blood/WebAssembly handwriting experiment, linked from site search; its HTML, host script, compiled module, source download, and MIT-licensed ui.web adapter are kept together in `random/a-love-letter-in-blood/`
 
 There is no meal-plan page, sample diet, invented exercise routine, or placeholder recipe. The recipe collection starts with Swati’s air-fried Chana Chor Garam and her own process photos. The exercise collection remains empty.
 

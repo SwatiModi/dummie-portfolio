@@ -1,0 +1,100 @@
+/// A pen, not clipped font glyphs: the letter is drawn as continuous quadratic strokes.
+/// Geometry, timing, responsive scaling, and ink all live in Blood.
+namespace helloworld
+
+@derive(Copy)
+pub enum Msg { Replay }
+
+@derive(Copy)
+pub struct Model {
+    width: f32 = 640.0
+    height: f32 = 230.0
+    progress: f32 = 0.0
+}
+
+/// `order` is the pen's travel sequence, including lifts between letters.
+priv fn pen(mut c: ui.canvas.Ctx, s: Model, order: f32, ax: f32, ay: f32, bx: f32, by: f32, cx: f32, cy: f32) {
+    let fraction = std.num.clamp(s.progress - order, 0.0, 1.0)
+    if fraction <= 0.0 { return }
+    let scale = std.num.min((s.width - 40.0) / 620.0, (s.height - 36.0) / 185.0)
+    let ox = (s.width - 620.0 * scale) * 0.5
+    let oy = (s.height - 185.0 * scale) * 0.5
+    let start = ui.canvas.Pt.new(ox + ax * scale, oy + ay * scale)
+    let ctrl = ui.canvas.Pt.new(ox + bx * scale, oy + by * scale)
+    let end = ui.canvas.Pt.new(ox + cx * scale, oy + cy * scale)
+    // A slightly heavier downstroke feels more like a real nib.
+    let width = if cy > ay + 10.0 { 3.8 } else { 2.6 }
+    c.quad_bezier(start, ctrl, end, ui.canvas.StrokeStyle {
+        width: width * scale
+        ink: ui.Color.srgb(224, 30, 50, 1.0)
+        s1: fraction
+        caps: ui.CAP_ROUND
+    })
+}
+
+priv fn paint(s: Model, mut c: ui.canvas.Ctx) {
+    // I: a loose upper flourish, slanted stem, and lower flourish.
+    pen(mut c, s, 0.0, 20.0, 60.0, 39.0, 39.0, 77.0, 45.0)
+    pen(mut c, s, 1.0, 77.0, 45.0, 69.0, 48.0, 61.0, 50.0)
+    pen(mut c, s, 2.0, 61.0, 50.0, 49.0, 87.0, 40.0, 122.0)
+    pen(mut c, s, 3.0, 18.0, 128.0, 37.0, 112.0, 75.0, 122.0)
+    // l: loop up, descend, and join the next letter.
+    pen(mut c, s, 4.0, 102.0, 122.0, 132.0, 103.0, 146.0, 57.0)
+    pen(mut c, s, 5.0, 146.0, 57.0, 155.0, 23.0, 139.0, 38.0)
+    pen(mut c, s, 6.0, 139.0, 38.0, 123.0, 58.0, 118.0, 105.0)
+    pen(mut c, s, 7.0, 118.0, 105.0, 113.0, 145.0, 150.0, 112.0)
+    // o: closed oval, finishing with a high connector.
+    pen(mut c, s, 8.0, 150.0, 112.0, 176.0, 74.0, 184.0, 94.0)
+    pen(mut c, s, 9.0, 184.0, 94.0, 186.0, 115.0, 163.0, 127.0)
+    pen(mut c, s, 10.0, 163.0, 127.0, 146.0, 133.0, 151.0, 110.0)
+    pen(mut c, s, 11.0, 151.0, 110.0, 157.0, 91.0, 177.0, 90.0)
+    pen(mut c, s, 12.0, 177.0, 90.0, 184.0, 110.0, 204.0, 94.0)
+    // v: a deep, round bottom and a light ascending exit.
+    pen(mut c, s, 13.0, 204.0, 94.0, 198.0, 111.0, 206.0, 126.0)
+    pen(mut c, s, 14.0, 206.0, 126.0, 229.0, 115.0, 240.0, 87.0)
+    pen(mut c, s, 15.0, 240.0, 87.0, 232.0, 111.0, 258.0, 100.0)
+    // e: small counter and an open sweeping exit.
+    pen(mut c, s, 16.0, 258.0, 100.0, 280.0, 99.0, 280.0, 89.0)
+    pen(mut c, s, 17.0, 280.0, 89.0, 270.0, 78.0, 257.0, 107.0)
+    pen(mut c, s, 18.0, 257.0, 107.0, 248.0, 140.0, 293.0, 117.0)
+    // y: the first downstroke, then a long looping descender.
+    pen(mut c, s, 19.0, 331.0, 96.0, 314.0, 139.0, 339.0, 124.0)
+    pen(mut c, s, 20.0, 339.0, 124.0, 350.0, 112.0, 360.0, 91.0)
+    pen(mut c, s, 21.0, 360.0, 91.0, 347.0, 142.0, 329.0, 165.0)
+    pen(mut c, s, 22.0, 329.0, 165.0, 310.0, 188.0, 310.0, 165.0)
+    pen(mut c, s, 23.0, 310.0, 165.0, 314.0, 147.0, 373.0, 112.0)
+    // o.
+    pen(mut c, s, 24.0, 373.0, 112.0, 400.0, 75.0, 408.0, 95.0)
+    pen(mut c, s, 25.0, 408.0, 95.0, 409.0, 118.0, 387.0, 127.0)
+    pen(mut c, s, 26.0, 387.0, 127.0, 368.0, 132.0, 375.0, 109.0)
+    pen(mut c, s, 27.0, 375.0, 109.0, 382.0, 91.0, 400.0, 91.0)
+    pen(mut c, s, 28.0, 400.0, 91.0, 405.0, 110.0, 429.0, 94.0)
+    // u, with a generous terminal swash.
+    pen(mut c, s, 29.0, 429.0, 94.0, 412.0, 136.0, 436.0, 123.0)
+    pen(mut c, s, 30.0, 436.0, 123.0, 448.0, 113.0, 457.0, 91.0)
+    pen(mut c, s, 31.0, 457.0, 91.0, 444.0, 132.0, 461.0, 123.0)
+    pen(mut c, s, 32.0, 461.0, 123.0, 478.0, 116.0, 491.0, 105.0)
+    // A hand-drawn heart, traced last instead of the ASCII <3.
+    pen(mut c, s, 33.0, 544.0, 94.0, 527.0, 65.0, 514.0, 84.0)
+    pen(mut c, s, 34.0, 514.0, 84.0, 503.0, 100.0, 538.0, 128.0)
+    pen(mut c, s, 35.0, 538.0, 128.0, 585.0, 93.0, 566.0, 79.0)
+    pen(mut c, s, 36.0, 566.0, 79.0, 552.0, 70.0, 544.0, 94.0)
+}
+
+pub fn draw(s: Model, mut v: ui.View<Msg>) {
+    v.canvas("love-letter", ui.Size.new(s.width, s.height)) { mut c, _time => paint(s, mut c) }
+}
+
+pub fn on(mut _s: Model, move _msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    cmds
+}
+
+test "pen starts empty and finishes without dropping strokes" {
+    let blank = ui.canvas.Ctx.new(ui.Rect.new(0.0, 0.0, 640.0, 230.0), 0)
+    paint(Model {}, mut blank)
+    assert blank.len() == 0
+    let complete = ui.canvas.Ctx.new(ui.Rect.new(0.0, 0.0, 640.0, 230.0), 0)
+    paint(Model { progress: 37.0 }, mut complete)
+    assert complete.len() == 37
+    assert complete.dropped() == 0
+}
