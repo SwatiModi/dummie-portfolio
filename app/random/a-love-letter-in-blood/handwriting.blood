@@ -1,6 +1,6 @@
 /// A pen, not clipped font glyphs: the letter is drawn as continuous quadratic strokes.
 /// Geometry, timing, responsive scaling, and ink all live in Blood.
-namespace helloworld
+namespace loveletter
 
 @derive(Copy)
 pub enum Msg { Replay }
